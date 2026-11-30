@@ -455,6 +455,67 @@ describe('complete_study_task(): ticking updates the streak from real activity',
     }
   })
 
+  it('does not replay a milestone when a task is unticked and ticked again the same day', async () => {
+    const learner = await createAdultLearner(db, email('milestone.replay'))
+    await pastActivity(learner, [-2, -1])
+    const first = await addTask(learner)
+    const second = await addTask(learner)
+
+    expect(await tick(learner, first)).toEqual(
+      expect.objectContaining({ current_streak: 3, milestone: 3 }),
+    )
+    expect(await tick(learner, first, false)).toEqual(
+      expect.objectContaining({ current_streak: 2, milestone: null }),
+    )
+    expect(await tick(learner, first)).toEqual(
+      expect.objectContaining({ current_streak: 3, milestone: null }),
+    )
+
+    await tick(learner, first, false)
+    expect(await tick(learner, second)).toEqual(
+      expect.objectContaining({ current_streak: 3, milestone: null }),
+    )
+    await tick(learner, second, false)
+    await tick(learner, first)
+    expect(await tick(learner, second)).toEqual(
+      expect.objectContaining({ current_streak: 3, milestone: null }),
+    )
+
+    const stored = await rows(
+      learner,
+      'select celebrated_milestone, celebrated_run_started_on::text from public.streaks',
+    )
+    expect(stored).toEqual([{ celebrated_milestone: 3, celebrated_run_started_on: day(-2) }])
+  })
+
+  it('celebrates a higher milestone in the same run, and the same milestone in a new run', async () => {
+    const sameRun = await createAdultLearner(db, email('milestone.higher'))
+    await pastActivity(sameRun, [-4, -3, -2, -1])
+    await db.query(
+      `insert into public.streaks
+         (learner_id, current_length, longest_length, last_active_on,
+          celebrated_milestone, celebrated_run_started_on)
+       values ($1, 4, 4, $2, 3, $3)`,
+      [sameRun, day(-1), day(-4)],
+    )
+    expect(await tick(sameRun, await addTask(sameRun))).toEqual(
+      expect.objectContaining({ current_streak: 5, milestone: 5 }),
+    )
+
+    const newRun = await createAdultLearner(db, email('milestone.new.run'))
+    await pastActivity(newRun, [-12, -11, -10, -2, -1])
+    await db.query(
+      `insert into public.streaks
+         (learner_id, current_length, longest_length, last_active_on,
+          celebrated_milestone, celebrated_run_started_on)
+       values ($1, 2, 3, $2, 3, $3)`,
+      [newRun, day(-1), day(-12)],
+    )
+    expect(await tick(newRun, await addTask(newRun))).toEqual(
+      expect.objectContaining({ current_streak: 3, longest_streak: 3, milestone: 3 }),
+    )
+  })
+
   it('starts again after a missed day and keeps the longest run', async () => {
     const learner = await createAdultLearner(db, email('broken'))
     await pastActivity(learner, [-9, -8, -7, -6, -5, -4, -2])
@@ -500,6 +561,11 @@ describe('complete_study_task(): ticking updates the streak from real activity',
     await tick(learner, await addTask(learner))
     await expect(
       call(learner, 'update public.streaks set current_length = 100 where learner_id = $1', [
+        learner,
+      ]),
+    ).rejects.toThrow(/permission denied/)
+    await expect(
+      call(learner, 'update public.streaks set celebrated_milestone = null where learner_id = $1', [
         learner,
       ]),
     ).rejects.toThrow(/permission denied/)

@@ -72,6 +72,12 @@ create trigger study_tasks_guard_session
 -- Streaks
 -- ---------------------------------------------------------------------------
 
+-- The last milestone celebrated and the first day of the run it belongs to, so unticking and
+-- ticking again cannot replay a celebration within the same run of days.
+alter table public.streaks
+  add column celebrated_milestone integer,
+  add column celebrated_run_started_on date;
+
 -- Rebuilds a learner's streak row from study_activity: current_length is the run of days that
 -- ends on the last active day, longest_length the longest run ever. Whether the current run is
 -- still alive depends on the day it is read (alive when the last active day is today or
@@ -116,7 +122,8 @@ $$;
 -- Unticking is allowed on the day the task was ticked and removes that activity again; a task
 -- ticked on an earlier day stays done (not_allowed), so past days cannot be rewritten. Calling it
 -- again with the same value changes nothing. milestone is 3, 5, 7, 14, 30, 60 or 100 when this
--- call took the current streak up to that number, else null.
+-- call took the current streak up to that number for the first time in this run of days, else
+-- null, so an untick and a new tick on the same day do not celebrate again.
 create function public.complete_study_task(p_task_id uuid, p_done boolean default true)
 returns table (
   task_id uuid,
@@ -141,6 +148,8 @@ declare
   v_after integer;
   v_streak public.streaks;
   v_minutes integer := 0;
+  v_run_started_on date;
+  v_milestone integer;
 begin
   if v_uid is null then
     raise exception 'not_signed_in';
@@ -199,6 +208,18 @@ begin
     else 0
   end;
 
+  if v_after > v_before and v_after in (3, 5, 7, 14, 30, 60, 100) then
+    v_run_started_on := v_streak.last_active_on - (v_after - 1);
+    if v_streak.celebrated_run_started_on is distinct from v_run_started_on
+      or v_streak.celebrated_milestone < v_after
+    then
+      v_milestone := v_after;
+      update public.streaks s
+      set celebrated_milestone = v_after, celebrated_run_started_on = v_run_started_on
+      where s.learner_id = v_uid;
+    end if;
+  end if;
+
   return query
   select
     v_task.id,
@@ -206,9 +227,7 @@ begin
     v_after,
     v_streak.longest_length,
     v_streak.last_active_on,
-    case
-      when v_after > v_before and v_after in (3, 5, 7, 14, 30, 60, 100) then v_after
-    end,
+    v_milestone,
     (
       select count(*)::integer
       from public.study_tasks t
