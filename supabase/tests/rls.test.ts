@@ -347,8 +347,14 @@ describe('learner isolation', () => {
   })
 
   it("does not let learner A change or delete learner B's study rows", async () => {
-    for (const table of learnerOwnedTables) {
-      const column = table === 'assessment_attempts' ? 'shared_with_parent' : 'learner_id'
+    // study_activity is written only by the server (Sprint 3), so clients cannot even try.
+    for (const table of learnerOwnedTables.filter((name) => name !== 'study_activity')) {
+      const column =
+        table === 'assessment_attempts'
+          ? 'shared_with_parent'
+          : table === 'study_tasks'
+            ? 'title'
+            : 'learner_id'
       await asUser(db, learnerA, async (tx) => {
         const updated = await tx.query(
           `update public.${table} set ${column} = ${column} where learner_id = $1`,
@@ -687,11 +693,13 @@ describe('parents read summaries, not raw data', () => {
       [learner, parent],
     )
     await asUser(db, learner, async (tx) => {
-      await tx.query(
-        `insert into public.study_activity (learner_id, activity_on, kind, minutes)
-         values ($1, (now() at time zone 'Africa/Johannesburg')::date, 'task', 45)`,
+      const task = await tx.query<{ id: string }>(
+        `insert into public.study_tasks (learner_id, title, due_on, start_time, end_time)
+         values ($1, 'Revise', (now() at time zone 'Africa/Johannesburg')::date, '09:00', '09:45')
+         returning id`,
         [learner],
       )
+      await tx.query('select * from public.complete_study_task($1)', [task.rows[0]!.id])
       await tx.query(
         `insert into public.goals (learner_id, type, title) values ($1, 'personal', 'Private goal')`,
         [learner],
@@ -1200,6 +1208,20 @@ describe('client privileges', () => {
     'tips',
   ]
   const studyTables = learnerOwnedTables.filter((table) => table !== 'assessment_attempts')
+  // Sprint 3: study_activity is server-written; study_tasks.completed_at changes only through
+  // complete_study_task(), so tasks get column grants.
+  const fullyWritableStudyTables = studyTables.filter(
+    (table) => table !== 'study_activity' && table !== 'study_tasks',
+  )
+  const taskEditable = [
+    'due_on',
+    'end_time',
+    'lesson_id',
+    'session_id',
+    'start_time',
+    'subject_id',
+    'title',
+  ]
   const readOnly = [
     'age_declarations',
     'ai_conversations',
@@ -1262,7 +1284,7 @@ describe('client privileges', () => {
     ...onColumns('SELECT', 'content', contentReadable),
     ...on('INSERT', [
       ...adminWritable,
-      ...studyTables,
+      ...fullyWritableStudyTables,
       'assessment_answers',
       'assessment_attempts',
       'notification_preferences',
@@ -1270,9 +1292,10 @@ describe('client privileges', () => {
       'user_roles',
     ]),
     ...onColumns('INSERT', 'analytics_events', ['event', 'props', 'user_id']),
+    ...onColumns('INSERT', 'study_tasks', [...taskEditable, 'id', 'learner_id']),
     ...on('UPDATE', [
       ...adminWritable,
-      ...studyTables,
+      ...fullyWritableStudyTables,
       'assessment_answers',
       'notification_preferences',
     ]),
@@ -1285,7 +1308,14 @@ describe('client privileges', () => {
     ...onColumns('UPDATE', 'notifications', ['read_at']),
     ...onColumns('UPDATE', 'profiles', profileWritable),
     ...onColumns('UPDATE', 'recommendations', ['acted_at']),
-    ...on('DELETE', [...adminWritable, ...studyTables, 'assessment_attempts', 'user_roles']),
+    ...onColumns('UPDATE', 'study_tasks', taskEditable),
+    ...on('DELETE', [
+      ...adminWritable,
+      ...fullyWritableStudyTables,
+      'study_tasks',
+      'assessment_attempts',
+      'user_roles',
+    ]),
   ]
 
   const expectedFunctionGrants = [
@@ -1294,6 +1324,7 @@ describe('client privileges', () => {
     'checkout_product(text)',
     'claim_entitlements()',
     'claim_parent_role()',
+    'complete_study_task(uuid,boolean)',
     'consent_request_for_parent(uuid)',
     'content_body(uuid)',
     'create_invite(text)',
@@ -1303,6 +1334,9 @@ describe('client privileges', () => {
     'has_consent()',
     'is_admin()',
     'library_download_path(uuid)',
+    'mark_all_notifications_read()',
+    'mark_notification_read(uuid)',
+    'my_dashboard_summary()',
     'my_account_state()',
     'my_family()',
     'my_library()',
@@ -1312,6 +1346,8 @@ describe('client privileges', () => {
     'request_consent(text,text)',
     'save_onboarding(jsonb)',
     'set_language(text)',
+    'tip_of_the_day(date)',
+    'unread_notification_count()',
     'update_profile(jsonb)',
     'withdraw_consent(uuid)',
   ].map((signature) => `authenticated EXECUTE ${signature}`)
