@@ -1,22 +1,121 @@
+import {
+  streakMilestones,
+  type DashboardSummary,
+  type StudyTask,
+  type StudyTaskInput,
+  type UpcomingExam,
+} from '../data/dashboard'
 import { AppError } from '../data/errors'
 import type { LearnerProfile, LearnerRepository } from '../data/learner'
+import { daysBetween, localClock } from '../domain/nextWin'
 import {
+  addDays,
   demoAccountState,
+  demoActivityDays,
   demoConsentRequest,
   demoFamily,
   demoLearner,
   demoLibrary,
+  demoLongestStreak,
+  demoNotifications,
   demoSchools,
   demoSubjects,
+  demoTasks,
+  demoTip,
 } from './thabo'
 
 const demoInviteCode = 'DEMO2345'
 
+function upcoming(profile: LearnerProfile, today: string): UpcomingExam[] {
+  return (['trial', 'final'] as const)
+    .flatMap((kind) => {
+      const on = profile.examDates[kind]
+      const days = on ? daysBetween(today, on) : null
+      return on && days !== null && days >= 0 ? [{ kind, on, days }] : []
+    })
+    .sort((a, b) => a.days - b.days)
+}
+
+// The run of active days that ends today, or yesterday when today has no activity yet.
+function currentStreak(active: Set<string>, today: string): number {
+  let day = active.has(today) ? today : addDays(today, -1)
+  let length = 0
+  while (active.has(day)) {
+    length += 1
+    day = addDays(day, -1)
+  }
+  return length
+}
+
+function lastActive(active: Set<string>): string | null {
+  return [...active].sort().at(-1) ?? null
+}
+
+function cleanTask(input: StudyTaskInput) {
+  if (!input.title.trim() || input.title.trim().length > 200) throw new AppError('invalid_input')
+  if (input.startTime && input.endTime && input.endTime <= input.startTime) {
+    throw new AppError('invalid_input')
+  }
+  return {
+    title: input.title.trim(),
+    subjectId: input.subjectId,
+    startTime: input.startTime,
+    endTime: input.startTime ? input.endTime : null,
+  }
+}
+
 // Serves every screen with the sample learner. Edits live in memory for this visit only,
 // so nothing is ever written to real learner tables.
-export function createDemoRepository(): LearnerRepository {
+export function createDemoRepository(now: () => Date = () => new Date()): LearnerRepository {
   let profile: LearnerProfile = structuredClone(demoLearner)
   let family = structuredClone(demoFamily)
+  const openedOn = localClock(now()).today
+  let tasks: StudyTask[] = demoTasks(openedOn)
+  const activity = new Set(demoActivityDays(openedOn))
+  // Which day each task was ticked, so an untick on the same day removes that day's activity.
+  const tickedOn = new Map<string, string>()
+  let longest = demoLongestStreak
+  let notifications = demoNotifications(
+    openedOn,
+    upcoming(demoLearner, openedOn).find((exam) => exam.kind === 'trial')?.days ?? null,
+  )
+  let taskCount = tasks.length
+
+  const today = () => localClock(now()).today
+
+  function counts(day: string) {
+    const due = tasks.filter((task) => task.dueOn === day)
+    return {
+      tasksToday: due.length,
+      tasksDoneToday: due.filter((task) => task.completedAt).length,
+    }
+  }
+
+  function findTask(taskId: string): StudyTask {
+    const task = tasks.find((entry) => entry.id === taskId)
+    if (!task) throw new AppError('not_found')
+    return task
+  }
+
+  function summary(): DashboardSummary {
+    const day = today()
+    const exams = upcoming(profile, day)
+    const weekday = localClock(now()).weekday
+    const monday = addDays(day, 1 - weekday)
+    return {
+      today: day,
+      nextExam: exams[0] ?? null,
+      finalExam: exams.find((exam) => exam.kind === 'final') ?? null,
+      streak: {
+        current: currentStreak(activity, day),
+        longest,
+        lastActiveOn: lastActive(activity),
+        week: Array.from({ length: 7 }, (_, index) => activity.has(addDays(monday, index))),
+      },
+      ...counts(day),
+      unreadNotifications: notifications.filter((entry) => !entry.readAt).length,
+    }
+  }
 
   return {
     isDemo: true,
@@ -89,6 +188,95 @@ export function createDemoRepository(): LearnerRepository {
     },
     async removeLink(linkId) {
       family = family.filter((link) => link.linkId !== linkId)
+    },
+
+    getDashboardSummary: async () => summary(),
+
+    listTasks: async (dueOn) => structuredClone(tasks.filter((task) => task.dueOn === dueOn)),
+
+    async addTask(dueOn, input) {
+      taskCount += 1
+      const task: StudyTask = {
+        id: `demo-task-${taskCount}`,
+        dueOn,
+        completedAt: null,
+        ...cleanTask(input),
+      }
+      tasks = [...tasks, task]
+      return structuredClone(task)
+    },
+
+    async updateTask(taskId, input) {
+      const updated = { ...findTask(taskId), ...cleanTask(input) }
+      tasks = tasks.map((task) => (task.id === taskId ? updated : task))
+      return structuredClone(updated)
+    },
+
+    async deleteTask(taskId) {
+      findTask(taskId)
+      tasks = tasks.filter((task) => task.id !== taskId)
+    },
+
+    async completeTask(taskId, done) {
+      const task = findTask(taskId)
+      const day = today()
+      let milestone: number | null = null
+      if (done && !task.completedAt) {
+        const firstToday = !activity.has(day)
+        activity.add(day)
+        tickedOn.set(taskId, day)
+        const after = currentStreak(activity, day)
+        longest = Math.max(longest, after)
+        // Only the tick that adds today's activity can take the streak up to a milestone.
+        const reached = streakMilestones.find((mark) => mark === after)
+        milestone = firstToday && reached ? reached : null
+        task.completedAt = now().toISOString()
+      } else if (!done && task.completedAt) {
+        if (tickedOn.get(taskId) !== day) throw new AppError('not_allowed')
+        tickedOn.delete(taskId)
+        task.completedAt = null
+        if (![...tickedOn.values()].includes(day)) activity.delete(day)
+      }
+      const current = summary()
+      return {
+        taskId,
+        completedAt: task.completedAt,
+        streak: {
+          current: current.streak.current,
+          longest: current.streak.longest,
+          lastActiveOn: current.streak.lastActiveOn,
+        },
+        milestone,
+        tasksToday: current.tasksToday,
+        tasksDoneToday: current.tasksDoneToday,
+      }
+    },
+
+    getTipOfTheDay: async (language) => ({
+      id: demoTip.id,
+      text: demoTip.text[language],
+      language,
+      contentId: null,
+    }),
+
+    getUnreadNotificationCount: async () => notifications.filter((entry) => !entry.readAt).length,
+    listNotifications: async () => structuredClone(notifications),
+
+    async markNotificationRead(notificationId) {
+      if (!notifications.some((entry) => entry.id === notificationId)) {
+        throw new AppError('not_found')
+      }
+      const readAt = now().toISOString()
+      notifications = notifications.map((entry) =>
+        entry.id === notificationId && !entry.readAt ? { ...entry, readAt } : entry,
+      )
+    },
+
+    async markAllNotificationsRead() {
+      const readAt = now().toISOString()
+      const changed = notifications.filter((entry) => !entry.readAt).length
+      notifications = notifications.map((entry) => (entry.readAt ? entry : { ...entry, readAt }))
+      return changed
     },
   }
 }

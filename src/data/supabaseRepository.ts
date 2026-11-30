@@ -2,6 +2,16 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { resolveLanguage } from '../domain/language'
 import type { OnboardingAnswers } from '../domain/onboarding'
 import type { SessionUser } from './auth'
+import {
+  shortTime,
+  type AppNotification,
+  type DashboardSummary,
+  type ExamKind,
+  type StudyTask,
+  type StudyTaskInput,
+  type TaskCompletion,
+  type TipOfTheDay,
+} from './dashboard'
 import { AppError, isErrorCode } from './errors'
 import type {
   AccountState,
@@ -82,6 +92,118 @@ interface ConsentRequestRow {
   requested_at: string
   expires_at: string
   status: string
+}
+
+interface SummaryRow {
+  today: string
+  next_exam_kind: ExamKind | null
+  next_exam_on: string | null
+  days_to_next_exam: number | null
+  final_exam_on: string | null
+  days_to_final_exam: number | null
+  current_streak: number | null
+  longest_streak: number | null
+  last_active_on: string | null
+  week_activity: (boolean | null)[] | null
+  tasks_today: number | null
+  tasks_done_today: number | null
+  unread_notifications: number | null
+}
+
+interface TaskRow {
+  id: string
+  title: string
+  due_on: string
+  subject_id: string | null
+  start_time: string | null
+  end_time: string | null
+  completed_at: string | null
+}
+
+interface CompletionRow {
+  task_id: string
+  completed_at: string | null
+  current_streak: number | null
+  longest_streak: number | null
+  last_active_on: string | null
+  milestone: number | null
+  tasks_today: number | null
+  tasks_done_today: number | null
+}
+
+interface TipRow {
+  tip_id: string
+  tip_text: string
+  language: string
+  content_id: string | null
+}
+
+interface NotificationRow {
+  id: string
+  type: string
+  title_key: string
+  params: Record<string, unknown> | null
+  link: string | null
+  read_at: string | null
+  created_at: string
+}
+
+const taskColumns = 'id, title, due_on, subject_id, start_time, end_time, completed_at'
+
+function toTask(row: TaskRow): StudyTask {
+  return {
+    id: row.id,
+    title: row.title,
+    dueOn: row.due_on,
+    subjectId: row.subject_id,
+    startTime: shortTime(row.start_time),
+    endTime: shortTime(row.end_time),
+    completedAt: row.completed_at,
+  }
+}
+
+function taskFields(input: StudyTaskInput) {
+  return {
+    title: input.title.trim(),
+    subject_id: input.subjectId,
+    start_time: input.startTime,
+    end_time: input.startTime ? input.endTime : null,
+  }
+}
+
+function toSummary(row: SummaryRow): DashboardSummary {
+  const week = Array.from({ length: 7 }, (_, index) => row.week_activity?.[index] === true)
+  const nextExam =
+    row.next_exam_kind && row.next_exam_on && row.days_to_next_exam !== null
+      ? { kind: row.next_exam_kind, on: row.next_exam_on, days: row.days_to_next_exam }
+      : null
+  const finalExam =
+    row.final_exam_on && row.days_to_final_exam !== null
+      ? { kind: 'final' as const, on: row.final_exam_on, days: row.days_to_final_exam }
+      : null
+  return {
+    today: row.today,
+    nextExam,
+    finalExam,
+    streak: {
+      current: row.current_streak ?? 0,
+      longest: row.longest_streak ?? 0,
+      lastActiveOn: row.last_active_on,
+      week,
+    },
+    tasksToday: row.tasks_today ?? 0,
+    tasksDoneToday: row.tasks_done_today ?? 0,
+    unreadNotifications: row.unread_notifications ?? 0,
+  }
+}
+
+// Only text and numbers are passed on to the translated message.
+function toParams(value: Record<string, unknown> | null): Record<string, string | number> {
+  const params: Record<string, string | number> = {}
+  for (const [key, entry] of Object.entries(value ?? {})) {
+    if (typeof entry === 'string' || typeof entry === 'number') params[key] = entry
+  }
+  return params
 }
 
 function firstRow<T>(data: T | T[] | null): T | null {
@@ -336,5 +458,109 @@ export function createSupabaseRepository(
     },
     acceptLink: (linkId) => rpc<void>('accept_link', { p_link_id: linkId }),
     removeLink: (linkId) => rpc<void>('remove_link', { p_link_id: linkId }),
+
+    async getDashboardSummary(): Promise<DashboardSummary> {
+      const row = firstRow(await rpc<SummaryRow | SummaryRow[]>('my_dashboard_summary'))
+      if (!row) throw new AppError('not_found')
+      return toSummary(row)
+    },
+
+    async listTasks(dueOn: string): Promise<StudyTask[]> {
+      const result = await client
+        .from('study_tasks')
+        .select(taskColumns)
+        .eq('learner_id', user.id)
+        .eq('due_on', dueOn)
+        .order('start_time', { ascending: true, nullsFirst: false })
+        .order('title')
+      check(result)
+      return ((result.data ?? []) as TaskRow[]).map(toTask)
+    },
+
+    async addTask(dueOn: string, input: StudyTaskInput): Promise<StudyTask> {
+      const result = await client
+        .from('study_tasks')
+        .insert({ learner_id: user.id, due_on: dueOn, ...taskFields(input) })
+        .select(taskColumns)
+        .single()
+      check(result)
+      return toTask(result.data as TaskRow)
+    },
+
+    async updateTask(taskId: string, input: StudyTaskInput): Promise<StudyTask> {
+      const result = await client
+        .from('study_tasks')
+        .update(taskFields(input))
+        .eq('id', taskId)
+        .eq('learner_id', user.id)
+        .select(taskColumns)
+        .single()
+      check(result)
+      return toTask(result.data as TaskRow)
+    },
+
+    async deleteTask(taskId: string): Promise<void> {
+      check(await client.from('study_tasks').delete().eq('id', taskId).eq('learner_id', user.id))
+    },
+
+    async completeTask(taskId: string, done: boolean): Promise<TaskCompletion> {
+      const row = firstRow(
+        await rpc<CompletionRow | CompletionRow[]>('complete_study_task', {
+          p_task_id: taskId,
+          p_done: done,
+        }),
+      )
+      if (!row) throw new AppError('unknown')
+      return {
+        taskId: row.task_id,
+        completedAt: row.completed_at,
+        streak: {
+          current: row.current_streak ?? 0,
+          longest: row.longest_streak ?? 0,
+          lastActiveOn: row.last_active_on,
+        },
+        milestone: row.milestone ?? null,
+        tasksToday: row.tasks_today ?? 0,
+        tasksDoneToday: row.tasks_done_today ?? 0,
+      }
+    },
+
+    async getTipOfTheDay(): Promise<TipOfTheDay | null> {
+      const row = firstRow(await rpc<TipRow | TipRow[] | null>('tip_of_the_day'))
+      if (!row) return null
+      return {
+        id: row.tip_id,
+        text: row.tip_text,
+        language: resolveLanguage(row.language),
+        contentId: row.content_id,
+      }
+    },
+
+    getUnreadNotificationCount: async () =>
+      (await rpc<number | null>('unread_notification_count')) ?? 0,
+
+    async listNotifications(): Promise<AppNotification[]> {
+      const result = await client
+        .from('notifications')
+        .select('id, type, title_key, params, link, read_at, created_at')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false })
+        .limit(50)
+      check(result)
+      return ((result.data ?? []) as NotificationRow[]).map((row) => ({
+        id: row.id,
+        type: row.type,
+        titleKey: row.title_key,
+        params: toParams(row.params),
+        link: row.link,
+        readAt: row.read_at,
+        createdAt: row.created_at,
+      }))
+    },
+
+    markNotificationRead: (notificationId) =>
+      rpc<void>('mark_notification_read', { p_notification_id: notificationId }),
+    markAllNotificationsRead: async () =>
+      (await rpc<number | null>('mark_all_notifications_read')) ?? 0,
   }
 }

@@ -1,5 +1,6 @@
 import type { Language } from '../domain/language'
 import type { OnboardingAnswers } from '../domain/onboarding'
+import type { DashboardRepository, NotificationRepository } from './dashboard'
 
 export interface SubjectOption {
   id: string
@@ -154,6 +155,8 @@ export interface LearnerRepository
     ProfileRepository,
     ConsentRepository,
     LibraryRepository,
-    FamilyRepository {
+    FamilyRepository,
+    DashboardRepository,
+    NotificationRepository {
   isDemo: boolean
 }

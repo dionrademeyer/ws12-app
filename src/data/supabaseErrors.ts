@@ -16,6 +16,8 @@ export function fromPostgrestError(error: ErrorLike): AppError {
   const message = typeof error.message === 'string' ? error.message.trim() : ''
   if (isErrorCode(message)) return new AppError(message, { cause: error })
   if (error.code === '42501') return new AppError('not_allowed', { cause: error })
+  // A check constraint (for example a blank task title or an end time before the start).
+  if (error.code === '23514') return new AppError('invalid_input', { cause: error })
   if (looksLikeNetwork(message)) return new AppError('network', { cause: error })
   return new AppError('unknown', { cause: error })
 }

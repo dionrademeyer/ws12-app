@@ -1,3 +1,4 @@
+import type { AppNotification, StudyTask } from '../data/dashboard'
 import type {
   AccountState,
   FamilyLink,
@@ -135,4 +136,97 @@ export const demoConsentRequest = {
   requestedAt: '2026-11-20T08:00:00Z',
   expiresAt: '2026-12-20T08:00:00Z',
   status: 'pending',
+}
+
+// Dashboard sample data. Dates are worked out from the day the demo is opened, so the
+// countdown, streak and plan always look current.
+
+export function addDays(day: string, count: number): string {
+  const date = new Date(`${day}T12:00:00Z`)
+  date.setUTCDate(date.getUTCDate() + count)
+  return date.toISOString().slice(0, 10)
+}
+
+function subjectId(code: string): string {
+  return subject(code, null).id
+}
+
+export function demoTasks(today: string): StudyTask[] {
+  const task = (
+    id: string,
+    code: string | null,
+    title: string,
+    startTime: string | null,
+    endTime: string | null,
+  ): StudyTask => ({
+    id,
+    title,
+    dueOn: today,
+    subjectId: code ? subjectId(code) : null,
+    startTime,
+    endTime,
+    completedAt: null,
+  })
+  return [
+    task('demo-task-1', 'MATH', 'Past paper, questions 1 to 3', '09:00', '10:30'),
+    task('demo-task-2', 'PHSC', 'Summarise my notes', '14:00', '15:00'),
+    task('demo-task-3', 'ENHL', 'Read and annotate one poem', '16:00', '16:45'),
+    task('demo-task-4', null, "Plan tomorrow's study", null, null),
+  ]
+}
+
+// Thabo studied on each of the four days before today, so ticking a task today reaches the
+// five day milestone in the demo.
+export function demoActivityDays(today: string): string[] {
+  return [1, 2, 3, 4].map((daysAgo) => addDays(today, -daysAgo))
+}
+
+export const demoLongestStreak = 9
+
+// Clearly a placeholder: tip text comes only from approved WS12 tips, never from the demo.
+export const demoTip = {
+  id: 'demo-tip',
+  text: {
+    en: 'Sample tip for the demo. Approved Tips of the Day from the WS12 team appear here.',
+    af: 'Voorbeeldwenk vir die demo. Goedgekeurde Wenke van die Dag van die WS12-span verskyn hier.',
+  },
+}
+
+function atSouthAfricanTime(day: string, time: string): string {
+  return new Date(`${day}T${time}:00+02:00`).toISOString()
+}
+
+export function demoNotifications(today: string, daysToTrial: number | null): AppNotification[] {
+  const notifications: AppNotification[] = [
+    {
+      id: 'demo-notification-1',
+      type: 'study_reminder',
+      titleKey: 'notification.studyReminder',
+      params: {},
+      link: '/app/dashboard',
+      readAt: null,
+      createdAt: atSouthAfricanTime(today, '06:30'),
+    },
+    {
+      id: 'demo-notification-3',
+      type: 'achievement',
+      titleKey: 'notification.streakMilestone',
+      params: { days: 3 },
+      link: null,
+      readAt: atSouthAfricanTime(addDays(today, -2), '19:00'),
+      createdAt: atSouthAfricanTime(addDays(today, -2), '18:10'),
+    },
+  ]
+  if (daysToTrial !== null) {
+    notifications.splice(1, 0, {
+      id: 'demo-notification-2',
+      type: 'exam_countdown',
+      titleKey: 'notification.trialCountdown',
+      params: { days: daysToTrial },
+      link: '/app/profile',
+      readAt: null,
+      createdAt: atSouthAfricanTime(today, '06:00'),
+    })
+  }
+  return notifications
 }
