@@ -13,6 +13,14 @@ const paths = {
   library: 'M4 5h5v15H4zm6 0h4v15h-4zm5.5 1 3.8-1 3 14.2-3.8 1z',
   bell: 'M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15L6 16Zm4 4a2 2 0 0 0 4 0',
   back: 'M15 5l-7 7 7 7',
+  plus: 'M12 5v14M5 12h14',
+  edit: 'M4 20h4L19 9l-4-4L4 16v4Zm9-13 4 4',
+  trash: 'M5 7h14M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3',
+  check: 'M5 12.5 10 17l9-10',
+  flame:
+    'M12 21c-3.9 0-7-2.9-7-6.6 0-2.8 1.7-4.7 3.4-6.4.3 1.7 1.3 2.9 2.6 3.5C11 8 12.3 5.2 14.8 3c.3 3.1 4.2 5.9 4.2 11.4 0 3.7-3.1 6.6-7 6.6Z',
+  spark: 'M12 3v4m0 10v4M3 12h4m10 0h4M6 6l2.5 2.5m7 7L18 18M6 18l2.5-2.5m7-7L18 6',
+  arrow: 'M5 12h14m-6-6 6 6-6 6',
 } as const
 
 export type IconName = keyof typeof paths

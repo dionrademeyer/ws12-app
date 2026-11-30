@@ -1,14 +1,86 @@
+import { useCallback, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import type { DashboardSummary, StudyTask, StudyTaskInput } from '../../data/dashboard'
+import { errorCodeOf } from '../../data/errors'
 import { useLearnerProfile } from '../../data/useLearnerProfile'
 import { useRepositoryQuery } from '../../data/useRepositoryQuery'
+import { errorMessageKey } from '../../i18n/errorMessages'
 import { useI18n } from '../../i18n/useI18n'
+import { localClock } from '../../domain/nextWin'
 import { ExamCountdown } from './ExamCountdown'
+import { TodayPlan, type PlanMessage } from './TodayPlan'
+import { useTodayTasks } from './useTodayTasks'
 
 export function DashboardScreen() {
   const { t } = useI18n()
   const [params] = useSearchParams()
   const profile = useLearnerProfile()
   const summary = useRepositoryQuery((repository) => repository.getDashboardSummary())
+  // The plan uses the server's South African "today"; if the summary fails it still loads
+  // with the same day worked out on this device.
+  const today =
+    summary.state.status === 'ready'
+      ? summary.state.data.today
+      : summary.state.status === 'error'
+        ? localClock(new Date()).today
+        : null
+  const tasks = useTodayTasks(today)
+  const [message, setMessage] = useState<PlanMessage | null>(null)
+  const [adding, setAdding] = useState(false)
+
+  const subjects = profile.status === 'ready' ? profile.profile.subjects : []
+  const summaryData = summary.state.status === 'ready' ? summary.state.data : null
+  const { setData: setSummary } = summary
+
+  const updateSummary = useCallback(
+    (change: (current: DashboardSummary) => DashboardSummary) => {
+      if (summaryData) setSummary(change(summaryData))
+    },
+    [summaryData, setSummary],
+  )
+
+  const showError = useCallback(
+    (error: unknown) => setMessage({ tone: 'error', text: t(errorMessageKey(errorCodeOf(error))) }),
+    [t],
+  )
+
+  async function toggle(task: StudyTask, done: boolean) {
+    setMessage(null)
+    try {
+      const result = await tasks.toggle(task, done)
+      const counts = { done: result.tasksDoneToday, total: result.tasksToday }
+      setMessage({ tone: 'info', text: t(done ? 'plan.ticked' : 'plan.unticked', counts) })
+      updateSummary((current) => ({
+        ...current,
+        tasksToday: result.tasksToday,
+        tasksDoneToday: result.tasksDoneToday,
+      }))
+    } catch (error) {
+      showError(error)
+    }
+  }
+
+  async function add(input: StudyTaskInput) {
+    setMessage(null)
+    await tasks.add(input)
+    setMessage({ tone: 'info', text: t('plan.added') })
+  }
+
+  async function update(taskId: string, input: StudyTaskInput) {
+    setMessage(null)
+    await tasks.update(taskId, input)
+    setMessage({ tone: 'info', text: t('plan.updated') })
+  }
+
+  async function remove(task: StudyTask) {
+    setMessage(null)
+    try {
+      await tasks.remove(task.id)
+      setMessage({ tone: 'info', text: t('plan.deleted') })
+    } catch (error) {
+      showError(error)
+    }
+  }
 
   const firstTime = params.get('welcome') === '1'
   const greeting =
@@ -17,9 +89,10 @@ export function DashboardScreen() {
       : firstTime
         ? t('dashboard.firstWelcome', { name: profile.profile.firstName })
         : t('dashboard.greeting', { name: profile.profile.firstName })
+
   return (
-    <div className="flex flex-col gap-4">
-      <section className="on-dark flex flex-col gap-4 rounded-3xl bg-gradient-to-br from-navy to-indigo p-5 text-white shadow-md sm:p-6">
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <section className="on-dark flex flex-col gap-4 rounded-3xl bg-gradient-to-br from-navy to-indigo p-5 text-white shadow-md sm:p-6 md:col-span-2">
         {profile.status === 'loading' ? (
           <div className="h-8 w-40 animate-pulse rounded-full bg-white/20 motion-reduce:animate-none" />
         ) : (
@@ -27,6 +100,21 @@ export function DashboardScreen() {
         )}
         <ExamCountdown state={summary.state} onRetry={summary.retry} />
       </section>
+      <div className="md:col-span-2">
+        <TodayPlan
+          state={tasks.state}
+          subjects={subjects}
+          pending={tasks.pending}
+          message={message}
+          adding={adding}
+          onAddingChange={setAdding}
+          onRetry={tasks.retry}
+          onToggle={toggle}
+          onAdd={add}
+          onUpdate={update}
+          onDelete={remove}
+        />
+      </div>
     </div>
   )
 }
