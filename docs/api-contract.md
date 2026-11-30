@@ -83,6 +83,7 @@ The only sign-up metadata the database reads is `language`, and only when it is 
 
 - `profiles`: select and update own row (first name, grade, school, province, language). Learner data needs consent; the language does not. Prefer `update_profile` and `set_language`, which check every field in one call. `province` is null or one of the nine codes (a database check since Sprint 2 QA round 1).
 - `learner_subjects`, `learner_exam_dates`, `learner_preferences`: select, insert, update, delete own rows, consent required.
+- `learner_exam_dates` (since Sprint 3): the trial must be before the final for the same subject (and the general dates, subject null, with each other), also on a direct write. The check runs when the transaction ends, so both dates may be moved in one transaction; a write that leaves them out of order fails with `invalid_input` (Postgres code `23514`) and nothing is saved.
 - `schools`, `subjects`, `exam_dates`: read for every signed-in person.
 
 ## Edge functions (call with `supabase.functions.invoke`)
