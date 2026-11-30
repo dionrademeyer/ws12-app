@@ -377,6 +377,34 @@ describe('create-checkout', () => {
     expect(stripe).not.toHaveBeenCalled()
   })
 
+  it('answers an unexpected failure with server_error and the CORS headers', async () => {
+    const origin = 'https://app.winstrat12.co.za'
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const { handle, stripe } = setup()
+      stripe.mockRejectedValueOnce(new TypeError('network connection lost'))
+      const stripeDown = await handle(
+        checkoutRequest({ tier: 'r99', provider: 'stripe' }, bearer(adult), origin),
+      )
+      expect(stripeDown.status).toBe(500)
+      expect(stripeDown.headers.get('Access-Control-Allow-Origin')).toBe(origin)
+      expect(stripeDown.headers.get('Content-Type')).toBe('application/json')
+      expect(await stripeDown.json()).toEqual({ error: 'server_error' })
+
+      const databaseDown = setup()
+      databaseDown.product.mockRejectedValueOnce(new Error('connection refused'))
+      const lookupFailed = await databaseDown.handle(
+        checkoutRequest({ tier: 'r99', provider: 'payfast' }, bearer(adult), origin),
+      )
+      expect(lookupFailed.status).toBe(500)
+      expect(lookupFailed.headers.get('Access-Control-Allow-Origin')).toBe(origin)
+      expect(await lookupFailed.json()).toEqual({ error: 'server_error' })
+      expect(logged).toHaveBeenCalledTimes(2)
+    } finally {
+      logged.mockRestore()
+    }
+  })
+
   it('answers CORS preflight for listed origins only', async () => {
     const { handle } = setup()
     const listed = await handle(

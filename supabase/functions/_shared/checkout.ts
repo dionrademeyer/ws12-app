@@ -200,37 +200,52 @@ function isOneOf<T extends string>(values: readonly T[], value: unknown): value 
   return typeof value === 'string' && (values as readonly string[]).includes(value)
 }
 
+// Anything unexpected (a database outage, a Stripe network failure) is logged and answered with
+// server_error, still with the CORS headers so the browser lets the app read the code.
 export function createCheckoutHandler(deps: CreateCheckoutDeps) {
   return async (request: Request): Promise<Response> => {
     const cors = corsHeaders(request, deps.config.allowedOrigins)
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors })
-    if (request.method !== 'POST') return errorResponse('invalid_input', {}, cors)
-
-    const authorization = request.headers.get('Authorization') ?? ''
-    if (!authorization.startsWith('Bearer ')) return errorResponse('not_signed_in', {}, cors)
-
-    const body = await readJsonObject(request)
-    const tier = body?.tier
-    const provider = body?.provider
-    if (!isOneOf(checkoutTiers, tier) || !isOneOf(checkoutProviders, provider)) {
-      return errorResponse('invalid_input', {}, cors)
-    }
-
-    const start = provider === 'payfast' ? payfastStart(deps) : stripeStart(deps)
-    if (!start) return jsonResponse(503, { error: 'not_configured' }, cors)
-
-    let product: CheckoutProduct
     try {
-      product = await deps.checkoutProduct(authorization, tier)
+      return await startCheckout(deps, request, cors)
     } catch (error) {
-      if (error instanceof CodedError) return errorResponse(error.code, {}, cors)
-      throw error
+      console.error('create-checkout failed', error)
+      return jsonResponse(500, { error: 'server_error' }, cors)
     }
-
-    const reference = deps.newReference()
-    const result = await start(product, reference)
-    return jsonResponse(result.status, { provider, reference, ...result.body }, cors)
   }
+}
+
+async function startCheckout(
+  deps: CreateCheckoutDeps,
+  request: Request,
+  cors: Record<string, string>,
+): Promise<Response> {
+  if (request.method !== 'POST') return errorResponse('invalid_input', {}, cors)
+
+  const authorization = request.headers.get('Authorization') ?? ''
+  if (!authorization.startsWith('Bearer ')) return errorResponse('not_signed_in', {}, cors)
+
+  const body = await readJsonObject(request)
+  const tier = body?.tier
+  const provider = body?.provider
+  if (!isOneOf(checkoutTiers, tier) || !isOneOf(checkoutProviders, provider)) {
+    return errorResponse('invalid_input', {}, cors)
+  }
+
+  const start = provider === 'payfast' ? payfastStart(deps) : stripeStart(deps)
+  if (!start) return jsonResponse(503, { error: 'not_configured' }, cors)
+
+  let product: CheckoutProduct
+  try {
+    product = await deps.checkoutProduct(authorization, tier)
+  } catch (error) {
+    if (error instanceof CodedError) return errorResponse(error.code, {}, cors)
+    throw error
+  }
+
+  const reference = deps.newReference()
+  const result = await start(product, reference)
+  return jsonResponse(result.status, { provider, reference, ...result.body }, cors)
 }
 
 type CheckoutStart = (
