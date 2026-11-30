@@ -1291,6 +1291,7 @@ describe('client privileges', () => {
   const expectedFunctionGrants = [
     'accept_link(uuid)',
     'can_read_content_body(uuid)',
+    'checkout_product(text)',
     'claim_entitlements()',
     'claim_parent_role()',
     'consent_request_for_parent(uuid)',

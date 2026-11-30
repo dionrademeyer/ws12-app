@@ -3,7 +3,7 @@
 // id, amount format, and PayFast's own validate call. The product price check and the
 // idempotent write happen in public.record_payment.
 //
-// Our checkout (create-checkout, later sprint) sends the product code in custom_str1 and the
+// Our checkout (create-checkout) sends the product code in custom_str1 and the
 // buyer's email in email_address, and uses m_payment_id as our own reference.
 
 import { sha256Hex } from './contact.ts'

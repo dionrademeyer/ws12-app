@@ -2,7 +2,7 @@
 // header (HMAC SHA-256 over "timestamp.body" with a 300 second tolerance), then records
 // checkout.session.completed and charge.refunded through public.record_payment.
 //
-// Our checkout (create-checkout, later sprint) puts the product code in the session metadata
+// Our checkout (create-checkout) puts the product code in the session metadata
 // as product_code.
 
 import { sha256Hex, toHex } from './contact.ts'
