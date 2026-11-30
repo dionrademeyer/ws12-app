@@ -8,7 +8,9 @@ import { errorMessageKey } from '../../i18n/errorMessages'
 import { useI18n } from '../../i18n/useI18n'
 import { localClock } from '../../domain/nextWin'
 import { ExamCountdown } from './ExamCountdown'
-import { TodayPlan, type PlanMessage } from './TodayPlan'
+import { weekdayIndex } from './days'
+import { StreakCard } from './StreakCard'
+import { TodayPlan, todayPlanHeadingId, type PlanMessage } from './TodayPlan'
 import { useTodayTasks } from './useTodayTasks'
 
 export function DashboardScreen() {
@@ -27,6 +29,7 @@ export function DashboardScreen() {
   const tasks = useTodayTasks(today)
   const [message, setMessage] = useState<PlanMessage | null>(null)
   const [adding, setAdding] = useState(false)
+  const [milestone, setMilestone] = useState<number | null>(null)
 
   const subjects = profile.status === 'ready' ? profile.profile.subjects : []
   const summaryData = summary.state.status === 'ready' ? summary.state.data : null
@@ -50,11 +53,17 @@ export function DashboardScreen() {
       const result = await tasks.toggle(task, done)
       const counts = { done: result.tasksDoneToday, total: result.tasksToday }
       setMessage({ tone: 'info', text: t(done ? 'plan.ticked' : 'plan.unticked', counts) })
-      updateSummary((current) => ({
-        ...current,
-        tasksToday: result.tasksToday,
-        tasksDoneToday: result.tasksDoneToday,
-      }))
+      if (result.milestone !== null) setMilestone(result.milestone)
+      updateSummary((current) => {
+        const week = [...current.streak.week]
+        week[weekdayIndex(current.today)] = result.streak.lastActiveOn === current.today
+        return {
+          ...current,
+          streak: { ...result.streak, week },
+          tasksToday: result.tasksToday,
+          tasksDoneToday: result.tasksDoneToday,
+        }
+      })
     } catch (error) {
       showError(error)
     }
@@ -81,6 +90,8 @@ export function DashboardScreen() {
       showError(error)
     }
   }
+
+  const focusPlan = useCallback(() => document.getElementById(todayPlanHeadingId)?.focus(), [])
 
   const firstTime = params.get('welcome') === '1'
   const greeting =
@@ -115,6 +126,13 @@ export function DashboardScreen() {
           onDelete={remove}
         />
       </div>
+      <StreakCard
+        state={summary.state}
+        milestone={milestone}
+        onRetry={summary.retry}
+        onStart={focusPlan}
+        onCloseMilestone={() => setMilestone(null)}
+      />
     </div>
   )
 }
