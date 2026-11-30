@@ -18,3 +18,7 @@ export function translate(language: Language, key: MessageKey, params?: MessageP
     name in params ? String(params[name]) : match,
   )
 }
+
+export function isMessageKey(key: string): key is MessageKey {
+  return Object.hasOwn(messages.en, key)
+}

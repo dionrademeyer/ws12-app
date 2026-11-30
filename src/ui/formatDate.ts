@@ -12,3 +12,13 @@ export function formatDate(value: string, language: Language): string {
     timeZone: 'Africa/Johannesburg',
   })
 }
+
+// The time of day in South Africa, for example 06:30.
+export function formatTime(value: string, language: Language): string {
+  return new Date(value).toLocaleTimeString(locales[language], {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+    timeZone: 'Africa/Johannesburg',
+  })
+}

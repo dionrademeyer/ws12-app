@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { DashboardSummary, StudyTask, StudyTaskInput } from '../../data/dashboard'
 import { errorCodeOf } from '../../data/errors'
@@ -7,6 +7,7 @@ import { useRepositoryQuery } from '../../data/useRepositoryQuery'
 import { errorMessageKey } from '../../i18n/errorMessages'
 import { useI18n } from '../../i18n/useI18n'
 import { localClock } from '../../domain/nextWin'
+import { useUnreadCount } from '../notifications/unreadCount'
 import { ExamCountdown } from './ExamCountdown'
 import { weekdayIndex } from './days'
 import { NextWinCard } from './NextWinCard'
@@ -36,6 +37,13 @@ export function DashboardScreen() {
   const subjects = profile.status === 'ready' ? profile.profile.subjects : []
   const summaryData = summary.state.status === 'ready' ? summary.state.data : null
   const { setData: setSummary } = summary
+  const { setCount: setUnread } = useUnreadCount()
+
+  // The bell uses the count from the summary here instead of asking again.
+  const unread = summaryData?.unreadNotifications
+  useEffect(() => {
+    if (unread !== undefined) setUnread(unread)
+  }, [unread, setUnread])
 
   const updateSummary = useCallback(
     (change: (current: DashboardSummary) => DashboardSummary) => {
