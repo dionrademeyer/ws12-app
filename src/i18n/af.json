@@ -447,6 +447,8 @@
   "plan.emptyTitle": "Kom ons bou jou eerste studieplan.",
   "plan.emptyBody": "Voeg een of twee take vir vandag by. Klein treetjies tel.",
   "plan.emptyAction": "Skep studieplan",
+  "plan.showAll": "Wys al {total} take",
+  "plan.showFewer": "Wys minder take",
   "plan.viewAll": "Maak my beplanner oop",
   "plan.loadError": "Ons kon nie vandag se plan laai nie.",
   "plan.saveFailed": "Ons kon dit nie stoor nie. {reason}",

@@ -168,6 +168,49 @@ describe("today's study plan", () => {
     expect(within(plan()).getByText('0 of 1 done today')).toBeInTheDocument()
   })
 
+  it('shows up to four tasks and opens the rest in place', async () => {
+    const six = Array.from({ length: 6 }, (_, index) =>
+      task({ id: `task-${index + 1}`, title: `Task number ${index + 1}` }),
+    )
+    const { user } = setup({ listTasks: async () => structuredClone(six) })
+    await screen.findByRole('checkbox', { name: /Task number 1/ })
+    expect(within(plan()).getAllByRole('checkbox')).toHaveLength(4)
+    expect(within(plan()).getByText('0 of 6 done today')).toBeInTheDocument()
+
+    const more = within(plan()).getByRole('button', { name: 'Show all 6 tasks' })
+    expect(more).toHaveAttribute('aria-expanded', 'false')
+    expect(more).toHaveAttribute('aria-controls', within(plan()).getByRole('list').id)
+    await user.click(more)
+    expect(within(plan()).getAllByRole('checkbox')).toHaveLength(6)
+    expect(more).toHaveAccessibleName('Show fewer tasks')
+    expect(more).toHaveAttribute('aria-expanded', 'true')
+    expect(more).toHaveFocus()
+
+    await user.click(more)
+    expect(within(plan()).getAllByRole('checkbox')).toHaveLength(4)
+    expect(screen.queryByRole('checkbox', { name: /Task number 5/ })).not.toBeInTheDocument()
+  })
+
+  it('has no show all button with four tasks and opens the list when a fifth is added', async () => {
+    const four = Array.from({ length: 4 }, (_, index) =>
+      task({ id: `task-${index + 1}`, title: `Task number ${index + 1}` }),
+    )
+    const { user } = setup({
+      listTasks: async () => structuredClone(four),
+      addTask: async (_day, input) => task({ id: 'task-5', ...input }),
+    })
+    await screen.findByRole('checkbox', { name: /Task number 4/ })
+    expect(within(plan()).queryByRole('button', { name: /Show all/ })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Add a task' }))
+    const form = screen.getByRole('form', { name: 'Add a task for today' })
+    await user.type(within(form).getByLabelText(/What will you do/), 'Revise formulas')
+    await user.click(within(form).getByRole('button', { name: 'Save task' }))
+    expect(await screen.findByRole('checkbox', { name: /Revise formulas/ })).toBeInTheDocument()
+    expect(within(plan()).getAllByRole('checkbox')).toHaveLength(5)
+    expect(within(plan()).getByRole('button', { name: 'Show fewer tasks' })).toBeVisible()
+  })
+
   it('offers to build the first plan when there are no tasks', async () => {
     const { user } = setup({ listTasks: async () => [] })
     expect(await screen.findByText("Let's build your first study plan.")).toBeInTheDocument()

@@ -447,6 +447,8 @@
   "plan.emptyTitle": "Let's build your first study plan.",
   "plan.emptyBody": "Add one or two tasks for today. Small steps count.",
   "plan.emptyAction": "Create study plan",
+  "plan.showAll": "Show all {total} tasks",
+  "plan.showFewer": "Show fewer tasks",
   "plan.viewAll": "Open my planner",
   "plan.loadError": "We couldn't load today's plan.",
   "plan.saveFailed": "We couldn't save that. {reason}",

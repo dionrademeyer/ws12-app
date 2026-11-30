@@ -15,6 +15,9 @@ import { TaskForm } from './TaskForm'
 
 export const todayPlanHeadingId = 'today-plan-title'
 
+// Product Bible 3.5: the dashboard shows up to four tasks, the rest open on request.
+export const planPreviewSize = 4
+
 export interface PlanMessage {
   text: string
   tone: 'info' | 'error'
@@ -51,7 +54,9 @@ export function TodayPlan({
   const [editingId, setEditingId] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<StudyTask | null>(null)
   const [deleteBusy, setDeleteBusy] = useState(false)
+  const [expanded, setExpanded] = useState(false)
   const checkboxPrefix = useId()
+  const listId = useId()
 
   const cancelDelete = useCallback(() => setDeleting(null), [])
 
@@ -71,6 +76,8 @@ export function TodayPlan({
 
   const tasks = state.status === 'ready' ? state.data : []
   const done = tasks.filter((task) => task.completedAt).length
+  const canCollapse = tasks.length > planPreviewSize
+  const shownTasks = expanded ? tasks : tasks.slice(0, planPreviewSize)
 
   return (
     <Card className="flex flex-col gap-4">
@@ -125,8 +132,8 @@ export function TodayPlan({
       )}
 
       {tasks.length > 0 && (
-        <ul className="flex flex-col divide-y divide-navy/10">
-          {tasks.map((task) => {
+        <ul id={listId} className="flex flex-col divide-y divide-navy/10">
+          {shownTasks.map((task) => {
             if (task.id === editingId) {
               return (
                 <li key={task.id} className="py-3">
@@ -212,6 +219,18 @@ export function TodayPlan({
         </ul>
       )}
 
+      {canCollapse && (
+        <Button
+          variant="secondary"
+          className="min-h-11 self-start px-4 text-sm"
+          aria-expanded={expanded}
+          aria-controls={listId}
+          onClick={() => setExpanded((value) => !value)}
+        >
+          {expanded ? t('plan.showFewer') : t('plan.showAll', { total: tasks.length })}
+        </Button>
+      )}
+
       {state.status === 'ready' && adding && (
         <TaskForm
           heading={t('plan.addTitle')}
@@ -219,6 +238,8 @@ export function TodayPlan({
           onCancel={() => onAddingChange(false)}
           onSave={async (input) => {
             await onAdd(input)
+            // A new task joins the end of the list, so open the list to show it.
+            if (tasks.length >= planPreviewSize) setExpanded(true)
             onAddingChange(false)
           }}
         />
