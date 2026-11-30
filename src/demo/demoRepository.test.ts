@@ -41,6 +41,49 @@ describe('demo repository: dashboard', () => {
     expect(undone.streak.lastActiveOn).toBe('2026-11-29')
   })
 
+  it('does not replay the milestone after an untick and a tick again', async () => {
+    const repository = createDemoRepository(monday)
+    expect((await repository.completeTask('demo-task-1', true)).milestone).toBe(5)
+    expect((await repository.completeTask('demo-task-1', false)).streak.current).toBe(4)
+    const again = await repository.completeTask('demo-task-1', true)
+    expect(again.streak.current).toBe(5)
+    expect(again.milestone).toBeNull()
+  })
+
+  it('does not replay the milestone when switching between two tasks', async () => {
+    const repository = createDemoRepository(monday)
+    expect((await repository.completeTask('demo-task-1', true)).milestone).toBe(5)
+    await repository.completeTask('demo-task-1', false)
+    expect((await repository.completeTask('demo-task-2', true)).milestone).toBeNull()
+    expect((await repository.completeTask('demo-task-1', true)).milestone).toBeNull()
+    await repository.completeTask('demo-task-1', false)
+    await repository.completeTask('demo-task-2', false)
+    const back = await repository.completeTask('demo-task-2', true)
+    expect(back.streak.current).toBe(5)
+    expect(back.milestone).toBeNull()
+  })
+
+  it('celebrates a higher milestone, and the same milestone again in a new run', async () => {
+    let clock = monday()
+    const repository = createDemoRepository(() => clock)
+    expect((await repository.completeTask('demo-task-1', true)).milestone).toBe(5)
+
+    // Tuesday is missed, so a new run starts on Wednesday 2 December.
+    const results: Array<number | null> = []
+    for (let day = 2; day <= 6; day += 1) {
+      clock = new Date(`2026-12-0${day}T08:00:00Z`)
+      const added = await repository.addTask(`2026-12-0${day}`, {
+        title: 'Past paper',
+        subjectId: null,
+        startTime: null,
+        endTime: null,
+      })
+      results.push((await repository.completeTask(added.id, true)).milestone)
+    }
+    expect(results).toEqual([null, null, 3, null, 5])
+    expect((await repository.getDashboardSummary()).streak.current).toBe(5)
+  })
+
   it('adds, edits and deletes tasks in memory and checks the fields', async () => {
     const repository = createDemoRepository(monday)
     const added = await repository.addTask('2026-11-30', {

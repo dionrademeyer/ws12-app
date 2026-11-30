@@ -74,6 +74,9 @@ export function createDemoRepository(now: () => Date = () => new Date()): Learne
   const activity = new Set(demoActivityDays(openedOn))
   // Which day each task was ticked, so an untick on the same day removes that day's activity.
   const tickedOn = new Map<string, string>()
+  // The last milestone celebrated and the first day of its run, as complete_study_task keeps
+  // them, so an untick and a tick again cannot replay the celebration.
+  let celebrated: { milestone: number; runStart: string } | null = null
   let longest = demoLongestStreak
   let notifications = demoNotifications(
     openedOn,
@@ -222,14 +225,21 @@ export function createDemoRepository(now: () => Date = () => new Date()): Learne
       const day = today()
       let milestone: number | null = null
       if (done && !task.completedAt) {
-        const firstToday = !activity.has(day)
         activity.add(day)
         tickedOn.set(taskId, day)
         const after = currentStreak(activity, day)
         longest = Math.max(longest, after)
-        // Only the tick that adds today's activity can take the streak up to a milestone.
+        const runStart = addDays(day, 1 - after)
         const reached = streakMilestones.find((mark) => mark === after)
-        milestone = firstToday && reached ? reached : null
+        const alreadyCelebrated =
+          celebrated !== null &&
+          celebrated.runStart === runStart &&
+          reached !== undefined &&
+          celebrated.milestone >= reached
+        if (reached && !alreadyCelebrated) {
+          milestone = reached
+          celebrated = { milestone: reached, runStart }
+        }
         task.completedAt = now().toISOString()
       } else if (!done && task.completedAt) {
         if (tickedOn.get(taskId) !== day) throw new AppError('not_allowed')
