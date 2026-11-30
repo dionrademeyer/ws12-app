@@ -119,6 +119,45 @@ describe('streak card', () => {
     expect(screen.queryByText(/That is a milestone/)).not.toBeInTheDocument()
   })
 
+  it('takes the milestone down when the task is unticked', async () => {
+    const user = userEvent.setup()
+    renderWithBackend('/app/dashboard', {
+      repository: mockRepository({
+        getDashboardSummary: async () => summary(),
+        listTasks: async () => [task()],
+        completeTask: async (_taskId, done) =>
+          done
+            ? {
+                taskId: 'task-1',
+                completedAt: '2026-11-30T08:00:00Z',
+                streak: { current: 5, longest: 9, lastActiveOn: '2026-11-30' },
+                milestone: 5,
+                tasksToday: 1,
+                tasksDoneToday: 1,
+              }
+            : {
+                taskId: 'task-1',
+                completedAt: null,
+                streak: { current: 4, longest: 9, lastActiveOn: '2026-11-29' },
+                milestone: null,
+                tasksToday: 1,
+                tasksDoneToday: 0,
+              },
+      }),
+    })
+    const checkbox = await screen.findByRole('checkbox', { name: /Past paper/ })
+    await user.click(checkbox)
+    expect(
+      await screen.findByText('5 days in a row! That is a milestone. Well done.'),
+    ).toBeInTheDocument()
+    expect(within(streakCard()).getByText('5-day streak!')).toBeInTheDocument()
+
+    await user.click(checkbox)
+    expect(await within(streakCard()).findByText('4-day streak!')).toBeInTheDocument()
+    expect(screen.queryByText(/That is a milestone/)).not.toBeInTheDocument()
+    expect(within(streakCard()).getByText('Monday: no study, today')).toBeInTheDocument()
+  })
+
   it('shows a retry when the summary fails', async () => {
     renderWithBackend('/app/dashboard', {
       repository: mockRepository({

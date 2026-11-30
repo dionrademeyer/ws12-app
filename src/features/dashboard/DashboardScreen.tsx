@@ -63,7 +63,9 @@ export function DashboardScreen() {
       const result = await tasks.toggle(task, done)
       const counts = { done: result.tasksDoneToday, total: result.tasksToday }
       setMessage({ tone: 'info', text: t(done ? 'plan.ticked' : 'plan.unticked', counts) })
-      if (result.milestone !== null) setMilestone(result.milestone)
+      // An untick, or a tick that reaches no milestone, takes down an earlier celebration so
+      // the banner never disagrees with the streak.
+      setMilestone(done ? result.milestone : null)
       updateSummary((current) => {
         const week = [...current.streak.week]
         week[weekdayIndex(current.today)] = result.streak.lastActiveOn === current.today
