@@ -473,5 +473,11 @@
   "day.long.thu": "Donderdag",
   "day.long.fri": "Vrydag",
   "day.long.sat": "Saterdag",
-  "day.long.sun": "Sondag"
+  "day.long.sun": "Sondag",
+  "tip.title": "Wenk van die Dag",
+  "tip.demo": "Demowenk",
+  "tip.afrikaansSoon": "Afrikaans kom binnekort",
+  "tip.more": "Meer strategieë",
+  "tip.empty": "Nuwe wenke is op pad.",
+  "tip.error": "Ons kon nie vandag se wenk laai nie."
 }

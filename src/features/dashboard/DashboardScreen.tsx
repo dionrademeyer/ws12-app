@@ -10,11 +10,12 @@ import { localClock } from '../../domain/nextWin'
 import { ExamCountdown } from './ExamCountdown'
 import { weekdayIndex } from './days'
 import { StreakCard } from './StreakCard'
+import { TipCard } from './TipCard'
 import { TodayPlan, todayPlanHeadingId, type PlanMessage } from './TodayPlan'
 import { useTodayTasks } from './useTodayTasks'
 
 export function DashboardScreen() {
-  const { t } = useI18n()
+  const { t, language } = useI18n()
   const [params] = useSearchParams()
   const profile = useLearnerProfile()
   const summary = useRepositoryQuery((repository) => repository.getDashboardSummary())
@@ -133,6 +134,7 @@ export function DashboardScreen() {
         onStart={focusPlan}
         onCloseMilestone={() => setMilestone(null)}
       />
+      <TipCard key={language} />
     </div>
   )
 }

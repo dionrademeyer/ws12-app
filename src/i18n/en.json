@@ -473,5 +473,11 @@
   "day.long.thu": "Thursday",
   "day.long.fri": "Friday",
   "day.long.sat": "Saturday",
-  "day.long.sun": "Sunday"
+  "day.long.sun": "Sunday",
+  "tip.title": "Tip of the Day",
+  "tip.demo": "Demo tip",
+  "tip.afrikaansSoon": "Afrikaans coming soon",
+  "tip.more": "More strategies",
+  "tip.empty": "New tips are on the way.",
+  "tip.error": "We couldn't load today's tip."
 }
