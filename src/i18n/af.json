@@ -479,5 +479,8 @@
   "tip.afrikaansSoon": "Afrikaans kom binnekort",
   "tip.more": "Meer strategieë",
   "tip.empty": "Nuwe wenke is op pad.",
-  "tip.error": "Ons kon nie vandag se wenk laai nie."
+  "tip.error": "Ons kon nie vandag se wenk laai nie.",
+  "nextWin.heading": "Jou Volgende Oorwinning",
+  "nextWin.taskLabel": "{subject}: {task}",
+  "nextWin.error": "Ons kon nie jou volgende oorwinning uitwerk nie."
 }

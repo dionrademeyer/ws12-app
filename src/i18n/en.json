@@ -479,5 +479,8 @@
   "tip.afrikaansSoon": "Afrikaans coming soon",
   "tip.more": "More strategies",
   "tip.empty": "New tips are on the way.",
-  "tip.error": "We couldn't load today's tip."
+  "tip.error": "We couldn't load today's tip.",
+  "nextWin.heading": "Your Next Win",
+  "nextWin.taskLabel": "{subject}: {task}",
+  "nextWin.error": "We couldn't work out your next win."
 }

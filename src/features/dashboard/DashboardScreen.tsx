@@ -9,6 +9,7 @@ import { useI18n } from '../../i18n/useI18n'
 import { localClock } from '../../domain/nextWin'
 import { ExamCountdown } from './ExamCountdown'
 import { weekdayIndex } from './days'
+import { NextWinCard } from './NextWinCard'
 import { StreakCard } from './StreakCard'
 import { TipCard } from './TipCard'
 import { TodayPlan, todayPlanHeadingId, type PlanMessage } from './TodayPlan'
@@ -94,6 +95,16 @@ export function DashboardScreen() {
 
   const focusPlan = useCallback(() => document.getElementById(todayPlanHeadingId)?.focus(), [])
 
+  const planToday = useCallback(() => {
+    setAdding(true)
+    focusPlan()
+  }, [focusPlan])
+
+  const retryNextWin = () => {
+    if (summary.state.status === 'error') summary.retry()
+    if (tasks.state.status === 'error') tasks.retry()
+  }
+
   const firstTime = params.get('welcome') === '1'
   const greeting =
     profile.status !== 'ready'
@@ -135,6 +146,16 @@ export function DashboardScreen() {
         onCloseMilestone={() => setMilestone(null)}
       />
       <TipCard key={language} />
+      <div className="md:col-span-2">
+        <NextWinCard
+          summary={summary.state}
+          tasks={tasks.state}
+          subjects={subjects}
+          onRetry={retryNextWin}
+          onPlanToday={planToday}
+          onOpenPlan={focusPlan}
+        />
+      </div>
     </div>
   )
 }
