@@ -2,7 +2,7 @@
 
 Updated by `ws12-product-lead` after every run. A sprint is DONE only when `ws12-qa` signs off every box.
 
-**Current sprint:** Sprint 2
+**Current sprint:** Sprint 2 (BLOCKED on Didi), with Sprint 3 pulled forward (IN PROGRESS)
 **Sprint length:** 1 week
 **Status key:** TODO / IN PROGRESS / IN REVIEW / DONE / BLOCKED
 
@@ -11,7 +11,7 @@ Updated by `ws12-product-lead` after every run. A sprint is DONE only when `ws12
 - [ ] Tier contents for R99, R199 and R349
 - [ ] Visual reference image for the dashboard
 - [ ] WS12 Constitution (if it exists)
-- [ ] Create the Supabase project (or approve the agents creating one) - needed now for Sprint 2
+- [ ] Supabase project - needed now for Sprint 2. Your Supabase account already has two paused projects that look like WS12: "Winning Strategies for Grade 12" (created 2025-03, US East, Postgres 15) and "WinStrat12App" (created 2025-09, India, Postgres 17). Choose one: reuse one of them (and say whether its old data can be replaced), or approve a new project, ideally in a region close to South Africa. The agents have not touched either project.
 - [ ] Google OAuth client ID for sign-in - needed by Sprint 2
 - [ ] PayFast sandbox and Stripe test keys - needed by Sprint 2 (My Library purchases)
 - [ ] Book manuscript MLS 1 to 52 in English and Afrikaans (editable format, with lesson numbers) - needed before lessons load (Sprint 4) and for Tutor content (Sprint 6)
@@ -29,6 +29,8 @@ Updated by `ws12-product-lead` after every run. A sprint is DONE only when `ws12
 - [ ] Should a partial Stripe refund remove access (today only a full refund does)?
 - [ ] Approve the consent policy version label `draft-2026-11` and the consent and parent wording, plus a first-language Afrikaans review of the new strings
 - [ ] Support email address for "Contact support" and the Help screen
+- [ ] Dashboard card order: the Product Bible 3.5 order puts "Your Next Win" last, below the whole study plan at 360px. Move it up to just after the countdown? (one line change)
+- [ ] Products and prices in the database for R99, R199 and R349 (with the tier contents), so `create-checkout` can return a sandbox checkout. Today every tier answers `not_found` by design.
 - Full list of open questions: `docs/product-bible.md` Chapter 15
 
 ---
@@ -77,20 +79,22 @@ Built on 2026-11-16 (commits 110af22, ca9d128, cb5b7cd, 528a3a3, b47f2ee, ae3510
 - [x] Consent hardening from Sprint 1 QA: bind `give_consent()` to the invited parent contact, expire consent requests after 30 days, decide what `withdraw_consent()` does to an active parent link
 - [ ] QA sign-off including RLS tests (a learner cannot read another learner's data) (RLS signed off locally in round 2; final sign-off after the blocked boxes run on a real project)
 
-Built on 2026-11-23 (commits c3715bb to 2b47b47). Interface in `docs/api-contract.md`, three new migrations (not applied anywhere yet), edge functions in `supabase/functions/`. Still to do once the project exists: run the Deno functions, generate TypeScript types, check Google data in `auth.identities`, build `create-checkout`.
+Built on 2026-11-23 (commits c3715bb to 2b47b47). On 2026-11-30 `create-checkout` was built (sandbox only, price from the server) and a trial date can no longer fall on or after the final; both QA passed in tests, live sandbox run still blocked on the keys. Interface in `docs/api-contract.md`, three new migrations (not applied anywhere yet), edge functions in `supabase/functions/`. Still to do once the project exists: run the Deno functions, generate TypeScript types, check Google data in `auth.identities`, build `create-checkout`.
 
 Verification note from Sprint 0 QA: confirm how Supabase handles Google name and picture metadata on each sign-in, and test that no name or picture is kept in app tables before parental consent (Product Bible 2.3).
 
-## Sprint 3 - Dashboard (status: TODO)
+## Sprint 3 - Dashboard (status: IN PROGRESS)
 
-- [ ] Real exam countdown from profile, "Set your exam date" empty state
-- [ ] Today's Study Plan with tasks that save, update progress and streak
-- [ ] Streak card calculated from real activity, milestones 3, 5, 7, 14, 30, 60, 100
-- [ ] Tip of the Day from the tips table
-- [ ] Weekly lesson unlock rule added to `can_read_content_body()` (needs the unlock rule from Didi)
-- [ ] "Your Next Win" rule-based recommendation
-- [ ] Notification bell with unread badge
-- [ ] QA sign-off at 360px, 768px, 1024px, 1440px
+- [x] Real exam countdown from profile, "Set your exam date" empty state
+- [x] Today's Study Plan with tasks that save, update progress and streak
+- [x] Streak card calculated from real activity, milestones 3, 5, 7, 14, 30, 60, 100
+- [x] Tip of the Day from the tips table
+- [ ] Weekly lesson unlock rule added to `can_read_content_body()` (BLOCKED: needs the unlock rule from Didi)
+- [x] "Your Next Win" rule-based recommendation
+- [x] Notification bell with unread badge
+- [ ] QA sign-off at 360px, 768px, 1024px, 1440px (layout checks pass at all four widths for the built boxes; final sign-off once the unlock box is in)
+
+Built on 2026-11-30 (commits ae13e6b to 1927ba8), proven in PGlite and demo mode only. Tip of the Day shows only approved tips from the tips table; none exist yet, so the demo uses a labelled sample. `study_activity` is now server-written only (Product Bible 6.1 and 6.3 updated).
 
 ## Sprint 4 - Productivity (status: TODO)
 
@@ -132,6 +136,15 @@ Verification note from Sprint 0 QA: confirm how Supabase handles Google name and
 ## Run log
 
 Newest first. One entry per run: date, sprint, what was done, what QA found, what is blocked.
+
+### 2026-11-30 - Sprint 2 (BLOCKED), Sprint 3 (IN PROGRESS)
+
+- Nothing new from Didi, so Sprint 2 boxes 1, 4, 5 and 8 stay BLOCKED. Found two old paused Supabase projects in Didi's account that look like WS12; not touched, question added to Needs from Didi.
+- The product lead again could not start subagents, so the coordinator ran `ws12-supabase`, `ws12-ai`, `ws12-frontend` and `ws12-qa` directly.
+- Built: `create-checkout` edge function (PayFast sandbox and Stripe test mode only, price from `checkout_product()`); trial before final rule on direct writes; dashboard data layer (`my_dashboard_summary`, `complete_study_task` with server-built streaks and milestones, `tip_of_the_day`, unread count and mark read); rule-based Your Next Win in `src/domain`; dashboard cards for countdown, Today's Study Plan (up to four tasks, add, edit, delete), streak with week dots and milestones, Tip of the Day, Your Next Win; notification bell and notifications centre; EN and AF strings.
+- QA round 1: PASS on checkout, exam date rule, countdown, study plan, tip, Next Win, bell and RLS; FAIL on streak (milestone banner stayed after an untick and could be replayed). Round 2: UI and server fixed, demo still replayed it. Round 3: PASS. 579 tests pass (39 files); format, copy, lint, type check and build pass; 360, 768, 1024 and 1440 px checked with Playwright.
+- Non-blocking notes for later: Next Win does not refresh when 17:00 passes on an open dashboard; tip language can lag right after a language switch; badge can briefly show the old count after opening a notification; `due_on` editable on a completed task; `library-download` and `request-consent` still return a 500 without CORS headers on unexpected errors; notification title keys need a server side list in the API contract; new Afrikaans strings need the first-language review.
+- Blocked: Sprint 2 live sign-in, library and payments (Supabase project, Google OAuth client, sandbox keys); Sprint 3 weekly unlock (unlock rule).
 
 ### 2026-11-23 - Sprint 2 (BLOCKED)
 
