@@ -4,7 +4,9 @@
 import { addDays, compareText, isClockTime, isDay, saDay, saTimestamp, weekStartOf } from './saTime'
 
 export type SessionSource = 'learner' | 'template' | 'ai'
-export type SessionStatus = 'planned' | 'completed' | 'skipped'
+// proposed: a template or AI session waiting for the learner to accept or reject it. It is shown
+// in its own list, never counted and never blocks time until the learner accepts it.
+export type SessionStatus = 'proposed' | 'planned' | 'completed' | 'skipped'
 
 export interface PlannerSession {
   id: string
@@ -58,9 +60,19 @@ export function spansOverlap(a: TimeSpan, b: TimeSpan): boolean {
   return aStart < bEnd && bStart < aEnd
 }
 
-// A skipped session no longer holds its time, so it never blocks another one.
+export function isProposal(session: Pick<PlannerSession, 'status'>): boolean {
+  return session.status === 'proposed'
+}
+
+// Planned and completed sessions hold their time. A skipped session no longer does, and a
+// proposal does not yet, so neither blocks another session or hides a proposal.
 export function occupiesTime(session: Pick<PlannerSession, 'status'>): boolean {
-  return session.status !== 'skipped'
+  return session.status === 'planned' || session.status === 'completed'
+}
+
+// Sessions that count toward "done today" and the month dots: planned and completed only.
+export function countedSessions(sessions: readonly PlannerSession[]): PlannerSession[] {
+  return sessions.filter(occupiesTime)
 }
 
 function byStart(a: PlannerSession, b: PlannerSession): number {
@@ -122,10 +134,12 @@ export interface MonthCell {
   day: string
   inMonth: boolean
   isToday: boolean
-  // Sessions that still count: planned and completed. Skipped ones are counted on their own.
+  // Sessions that still count: planned and completed. Skipped ones and proposals waiting for the
+  // learner are counted on their own.
   total: number
   completed: number
   skipped: number
+  proposed: number
   allDone: boolean
 }
 
@@ -151,11 +165,13 @@ export function monthGrid(
   const gridStart = weekStartOf(first)
   const gridEnd = addDays(weekStartOf(last), 6)
 
-  const counts = new Map<string, { total: number; completed: number; skipped: number }>()
+  const none = { total: 0, completed: 0, skipped: 0, proposed: 0 }
+  const counts = new Map<string, typeof none>()
   for (const session of sessions) {
     const day = saDay(session.startsAt)
-    const entry = counts.get(day) ?? { total: 0, completed: 0, skipped: 0 }
+    const entry = counts.get(day) ?? { ...none }
     if (session.status === 'skipped') entry.skipped += 1
+    else if (session.status === 'proposed') entry.proposed += 1
     else entry.total += 1
     if (session.status === 'completed') entry.completed += 1
     counts.set(day, entry)
@@ -164,7 +180,7 @@ export function monthGrid(
   const weeks: MonthCell[][] = []
   for (let day = gridStart; day <= gridEnd; day = addDays(day, 1)) {
     if (weeks.length === 0 || weeks[weeks.length - 1]?.length === 7) weeks.push([])
-    const { total, completed, skipped } = counts.get(day) ?? { total: 0, completed: 0, skipped: 0 }
+    const { total, completed, skipped, proposed } = counts.get(day) ?? none
     weeks[weeks.length - 1]?.push({
       day,
       inMonth: day.startsWith(month),
@@ -172,6 +188,7 @@ export function monthGrid(
       total,
       completed,
       skipped,
+      proposed,
       allDone: total > 0 && completed === total,
     })
   }
@@ -185,6 +202,7 @@ export interface NextSession {
 }
 
 // The session behind "Start the next session": the earliest planned session that has not ended.
+// Proposals are left out until the learner accepts them.
 export function nextSession(sessions: readonly PlannerSession[], now: Date): NextSession | null {
   const time = now.getTime()
   const open = sortSessions(sessions).filter(

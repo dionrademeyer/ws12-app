@@ -36,6 +36,7 @@ const sessions = [
   session('planned-18', '2027-05-10T18:00', 'planned'),
   session('done-14', '2027-05-10T14:00', 'completed'),
   session('skipped-20', '2027-05-10T20:00', 'skipped'),
+  session('proposed-08', '2027-05-10T08:00', 'proposed'),
 ]
 
 describe('dropOverlappingProposals', () => {
@@ -46,10 +47,15 @@ describe('dropOverlappingProposals', () => {
         proposal('clash-done', '2027-05-10T13:30'),
         proposal('after-planned', '2027-05-10T19:00'),
         proposal('over-skipped', '2027-05-10T20:00'),
+        proposal('over-saved-proposal', '2027-05-10T08:30'),
       ],
       sessions,
     )
-    expect(kept.map((entry) => entry.key)).toEqual(['after-planned', 'over-skipped'])
+    expect(kept.map((entry) => entry.key)).toEqual([
+      'after-planned',
+      'over-skipped',
+      'over-saved-proposal',
+    ])
   })
 
   it('keeps the first of two proposals that clash with each other', () => {

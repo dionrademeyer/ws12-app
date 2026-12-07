@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  countedSessions,
   findOverlaps,
+  isProposal,
   isPlannerActivityKey,
   monthGrid,
   nextSession,
@@ -39,6 +41,11 @@ const mondayAfternoon = session('s-mon-14', '2027-05-10T14:00', 60, 'completed')
 const tuesdayEarly = session('s-tue-0030', '2027-05-11T00:30', 30)
 const sundayLate = session('s-sun-21', '2027-05-16T21:00')
 const nextMonday = session('s-next-mon', '2027-05-17T08:00', 60, 'skipped')
+// A starter plan session waiting for the learner.
+const mondayProposal = {
+  ...session('s-mon-16-proposal', '2027-05-10T16:00', 45, 'proposed'),
+  source: 'template' as const,
+}
 const all = [mondayEvening, sundayLate, tuesdayEarly, mondayAfternoon, nextMonday]
 
 describe('todaySessions', () => {
@@ -103,6 +110,12 @@ describe('monthGrid', () => {
     expect(monday).toMatchObject({ total: 1, completed: 1, allDone: true, isToday: false })
   })
 
+  it('counts proposals on their own, never in the total', () => {
+    const grid = monthGrid([...all, mondayProposal], '2027-05', '2027-05-10')
+    const monday = grid.weeks.flat().find((cell) => cell.day === '2027-05-10')
+    expect(monday).toMatchObject({ total: 2, completed: 1, proposed: 1, allDone: false })
+  })
+
   it('handles February in a leap year and refuses a bad month', () => {
     const grid = monthGrid([], '2028-02', '2028-02-01')
     const inMonth = grid.weeks.flat().filter((cell) => cell.inMonth)
@@ -126,6 +139,13 @@ describe('nextSession', () => {
     })
   })
 
+  it('never offers a proposal the learner has not accepted', () => {
+    expect(nextSession([mondayProposal], at('2027-05-10T12:00:00'))).toBeNull()
+    expect(nextSession([mondayProposal, ...all], at('2027-05-10T12:00:00'))?.session.id).toBe(
+      's-mon-18',
+    )
+  })
+
   it('skips completed and skipped sessions and ended ones', () => {
     expect(nextSession(all, at('2027-05-10T18:45:00'))?.session.id).toBe('s-tue-0030')
     expect(nextSession(all, at('2027-05-16T22:00:00'))).toBeNull()
@@ -144,6 +164,24 @@ describe('findOverlaps', () => {
     expect(findOverlaps({ ...mondayEvening, durationMinutes: 90 }, all)).toEqual([])
     const overSkipped = { startsAt: '2027-05-17T08:30:00+02:00', durationMinutes: 30 }
     expect(findOverlaps(overSkipped, all)).toEqual([])
+  })
+})
+
+describe('proposals', () => {
+  it('do not block time, so a new session over one gets no overlap warning', () => {
+    const draft = { startsAt: '2027-05-10T16:15:00+02:00', durationMinutes: 30 }
+    expect(findOverlaps(draft, [mondayProposal])).toEqual([])
+  })
+
+  it('are told apart from counted sessions', () => {
+    expect(isProposal(mondayProposal)).toBe(true)
+    expect(isProposal(mondayEvening)).toBe(false)
+    expect(countedSessions([...all, mondayProposal]).map((entry) => entry.id)).toEqual([
+      's-mon-18',
+      's-sun-21',
+      's-tue-0030',
+      's-mon-14',
+    ])
   })
 })
 

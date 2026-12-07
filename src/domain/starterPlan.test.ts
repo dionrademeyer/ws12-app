@@ -141,6 +141,26 @@ describe('buildStarterPlan', () => {
     expect(plan.sessions.some((entry) => spansOverlap(entry, existing))).toBe(false)
   })
 
+  it('plans over old proposals, since a new starter plan replaces them', () => {
+    const oldProposal: PlannerSession = {
+      id: 'old-proposal',
+      subjectId: 'subject-math',
+      activity: 'planner.activity.revise',
+      startsAt: '2027-05-10T18:00:00+02:00',
+      durationMinutes: 45,
+      notes: null,
+      status: 'proposed',
+      source: 'template',
+    }
+    const plan = buildStarterPlan(
+      { studyDays: ['mon'], studyTimes: ['evening'] },
+      subjects,
+      monday,
+      { existing: [oldProposal], maxSessionsPerDay: 1 },
+    )
+    expect(summary(plan)).toEqual(['2027-05-10 18:00 45 subject-math planner.activity.revise'])
+  })
+
   it('ignores duplicate subjects and unknown day numbers', () => {
     const plan = buildStarterPlan(
       { studyDays: [1, 9, 0], studyTimes: ['evening'] },

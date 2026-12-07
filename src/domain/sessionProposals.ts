@@ -1,7 +1,8 @@
 // Sessions the app suggests but the learner has not accepted yet: the starter plan today
 // (source 'template') and the Study Planner Agent later (source 'ai', Product Bible 7.5).
-// A proposal is never saved on its own. Only the learner accepts it, one by one or all at once,
-// and only then does it become a study_sessions row with the same source.
+// Proposals are saved as study_sessions rows with status 'proposed' (create_starter_plan, or the
+// agent on the server) and only become 'planned' when the learner accepts them, one by one or
+// all at once. Rejecting one deletes it. Until then they never count and never block time.
 
 import {
   isPlannerActivityKey,
@@ -39,6 +40,7 @@ export function isValidProposal(proposal: SessionProposal): boolean {
 
 // Keeps the proposals that fit around the learner's sessions. A proposal is dropped when it is
 // not valid, overlaps a planned or completed session, or overlaps a proposal kept before it.
+// Saved proposals in `sessions` are ignored, since a new plan replaces them.
 export function dropOverlappingProposals(
   proposals: readonly SessionProposal[],
   sessions: readonly PlannerSession[],
