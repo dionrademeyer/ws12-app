@@ -35,6 +35,7 @@ import type {
   Tier,
 } from './learner'
 import { fromFunctionError, fromPostgrestError } from './supabaseErrors'
+import { createProductivityRepository } from './supabaseProductivity'
 
 interface SubjectRow {
   id: string
@@ -316,6 +317,7 @@ export function createSupabaseRepository(
 
   return {
     isDemo: false,
+    ...createProductivityRepository(client, user),
 
     async getAccountState(): Promise<AccountState> {
       const row = firstRow(await rpc<AccountStateRow | AccountStateRow[]>('my_account_state'))

@@ -1,22 +1,15 @@
-import {
-  streakMilestones,
-  type DashboardSummary,
-  type StudyTask,
-  type StudyTaskInput,
-  type UpcomingExam,
-} from '../data/dashboard'
+import type { DashboardSummary, StudyTask, StudyTaskInput, UpcomingExam } from '../data/dashboard'
 import { AppError } from '../data/errors'
 import type { LearnerProfile, LearnerRepository } from '../data/learner'
 import { daysBetween, localClock } from '../domain/nextWin'
+import { createDemoProductivity } from './demoProductivity'
+import { createDemoStreak } from './demoStreak'
 import {
-  addDays,
   demoAccountState,
-  demoActivityDays,
   demoConsentRequest,
   demoFamily,
   demoLearner,
   demoLibrary,
-  demoLongestStreak,
   demoNotifications,
   demoSchools,
   demoSubjects,
@@ -34,21 +27,6 @@ function upcoming(profile: LearnerProfile, today: string): UpcomingExam[] {
       return on && days !== null && days >= 0 ? [{ kind, on, days }] : []
     })
     .sort((a, b) => a.days - b.days)
-}
-
-// The run of active days that ends today, or yesterday when today has no activity yet.
-function currentStreak(active: Set<string>, today: string): number {
-  let day = active.has(today) ? today : addDays(today, -1)
-  let length = 0
-  while (active.has(day)) {
-    length += 1
-    day = addDays(day, -1)
-  }
-  return length
-}
-
-function lastActive(active: Set<string>): string | null {
-  return [...active].sort().at(-1) ?? null
 }
 
 function cleanTask(input: StudyTaskInput) {
@@ -71,13 +49,8 @@ export function createDemoRepository(now: () => Date = () => new Date()): Learne
   let family = structuredClone(demoFamily)
   const openedOn = localClock(now()).today
   let tasks: StudyTask[] = demoTasks(openedOn)
-  const activity = new Set(demoActivityDays(openedOn))
-  // Which day each task was ticked, so an untick on the same day removes that day's activity.
-  const tickedOn = new Map<string, string>()
-  // The last milestone celebrated and the first day of its run, as complete_study_task keeps
-  // them, so an untick and a tick again cannot replay the celebration.
-  let celebrated: { milestone: number; runStart: string } | null = null
-  let longest = demoLongestStreak
+  // Tasks and sessions share one streak, as complete_study_task and complete_study_session do.
+  const streak = createDemoStreak(now)
   let notifications = demoNotifications(
     openedOn,
     upcoming(demoLearner, openedOn).find((exam) => exam.kind === 'trial')?.days ?? null,
@@ -103,18 +76,11 @@ export function createDemoRepository(now: () => Date = () => new Date()): Learne
   function summary(): DashboardSummary {
     const day = today()
     const exams = upcoming(profile, day)
-    const weekday = localClock(now()).weekday
-    const monday = addDays(day, 1 - weekday)
     return {
       today: day,
       nextExam: exams[0] ?? null,
       finalExam: exams.find((exam) => exam.kind === 'final') ?? null,
-      streak: {
-        current: currentStreak(activity, day),
-        longest,
-        lastActiveOn: lastActive(activity),
-        week: Array.from({ length: 7 }, (_, index) => activity.has(addDays(monday, index))),
-      },
+      streak: streak.summary(),
       ...counts(day),
       unreadNotifications: notifications.filter((entry) => !entry.readAt).length,
     }
@@ -122,6 +88,7 @@ export function createDemoRepository(now: () => Date = () => new Date()): Learne
 
   return {
     isDemo: true,
+    ...createDemoProductivity(now, streak, () => profile),
 
     getAccountState: async () => structuredClone(demoAccountState),
     declareAge: async () => undefined,
@@ -222,30 +189,13 @@ export function createDemoRepository(now: () => Date = () => new Date()): Learne
 
     async completeTask(taskId, done) {
       const task = findTask(taskId)
-      const day = today()
       let milestone: number | null = null
       if (done && !task.completedAt) {
-        activity.add(day)
-        tickedOn.set(taskId, day)
-        const after = currentStreak(activity, day)
-        longest = Math.max(longest, after)
-        const runStart = addDays(day, 1 - after)
-        const reached = streakMilestones.find((mark) => mark === after)
-        const alreadyCelebrated =
-          celebrated !== null &&
-          celebrated.runStart === runStart &&
-          reached !== undefined &&
-          celebrated.milestone >= reached
-        if (reached && !alreadyCelebrated) {
-          milestone = reached
-          celebrated = { milestone: reached, runStart }
-        }
+        milestone = streak.record(`task:${taskId}`)
         task.completedAt = now().toISOString()
       } else if (!done && task.completedAt) {
-        if (tickedOn.get(taskId) !== day) throw new AppError('not_allowed')
-        tickedOn.delete(taskId)
+        streak.remove(`task:${taskId}`)
         task.completedAt = null
-        if (![...tickedOn.values()].includes(day)) activity.delete(day)
       }
       const current = summary()
       return {

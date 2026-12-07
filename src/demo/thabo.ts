@@ -1,4 +1,6 @@
 import type { AppNotification, StudyTask } from '../data/dashboard'
+import type { StudyPreferences, StudySession } from '../data/productivity'
+import type { Goal } from '../domain/goals'
 import type {
   AccountState,
   FamilyLink,
@@ -229,4 +231,110 @@ export function demoNotifications(today: string, daysToTrial: number | null): Ap
     })
   }
   return notifications
+}
+
+// Goals and Planner sample data (Sprint 4), also worked out from the day the demo is opened.
+// Titles and activities are the learner's own words, never lesson content.
+
+export function demoGoals(today: string): Goal[] {
+  return [
+    {
+      id: 'demo-goal-1',
+      type: 'subject',
+      subjectId: subjectId('MATH'),
+      title: 'Improve Mathematics from 55% to 70%',
+      currentValue: 55,
+      targetValue: 70,
+      deadline: addDays(today, 45),
+      status: 'active',
+    },
+    {
+      id: 'demo-goal-2',
+      type: 'subject',
+      subjectId: subjectId('PHSC'),
+      title: 'Get 65% for Physical Sciences',
+      currentValue: 58,
+      targetValue: 65,
+      deadline: addDays(today, 20),
+      status: 'active',
+    },
+    {
+      id: 'demo-goal-3',
+      type: 'study',
+      subjectId: null,
+      title: 'Complete 12 study sessions this month',
+      currentValue: 4,
+      targetValue: 12,
+      deadline: addDays(today, 24),
+      status: 'active',
+    },
+    {
+      id: 'demo-goal-4',
+      type: 'academic',
+      subjectId: null,
+      title: 'Pass all my subjects',
+      currentValue: 0,
+      targetValue: null,
+      deadline: null,
+      status: 'active',
+    },
+  ]
+}
+
+export const demoStudyPreferences: StudyPreferences = {
+  studyDays: [1, 2, 3, 4, 5, 6],
+  studyTimes: ['afternoon', 'evening'],
+}
+
+export function demoSessions(today: string): StudySession[] {
+  const session = (
+    id: string,
+    daysFromToday: number,
+    time: string,
+    durationMinutes: number,
+    code: string,
+    activity: string,
+    changes: Partial<StudySession> = {},
+  ): StudySession => ({
+    id,
+    subjectId: subjectId(code),
+    activity,
+    startsAt: `${addDays(today, daysFromToday)}T${time}:00+02:00`,
+    durationMinutes,
+    notes: null,
+    status: 'planned',
+    source: 'learner',
+    completedAt: null,
+    ...changes,
+  })
+  // The four days before today match the demo streak: one completed session on each.
+  const done = (id: string, daysAgo: number, code: string, activity: string) =>
+    session(id, -daysAgo, '16:00', 45, code, activity, {
+      status: 'completed',
+      completedAt: atSouthAfricanTime(addDays(today, -daysAgo), '16:50'),
+    })
+  return [
+    done('demo-session-1', 4, 'MATH', 'Practise factorising'),
+    done('demo-session-2', 3, 'PHSC', 'Summarise my notes'),
+    done('demo-session-3', 2, 'ENHL', 'Read and annotate one poem'),
+    done('demo-session-4', 1, 'MATH', 'Past paper, questions 1 to 3'),
+    session('demo-session-5', 0, '16:00', 60, 'MATH', 'Past paper, questions 4 to 6', {
+      notes: 'Check my answers with the memo.',
+    }),
+    session('demo-session-6', 0, '18:30', 45, 'PHSC', 'Practise the worked examples'),
+    session('demo-session-7', 1, '16:00', 45, 'ENHL', 'Plan my essay'),
+    session('demo-session-8', 2, '15:00', 45, 'MATH', 'planner.activity.practice', {
+      source: 'template',
+    }),
+    session('demo-session-9', 3, '17:00', 60, 'PHSC', 'Past paper, questions 1 to 3'),
+    session('demo-session-10', 5, '10:00', 90, 'MATH', 'Past paper, paper 1'),
+    session('demo-session-11', 1, '18:00', 45, 'PHSC', 'planner.activity.revise', {
+      status: 'proposed',
+      source: 'template',
+    }),
+    session('demo-session-12', 2, '18:00', 45, 'ENHL', 'planner.activity.summarise', {
+      status: 'proposed',
+      source: 'template',
+    }),
+  ]
 }
