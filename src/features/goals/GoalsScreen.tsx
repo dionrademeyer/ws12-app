@@ -4,7 +4,6 @@ import { errorCodeOf } from '../../data/errors'
 import type { GoalInput } from '../../data/productivity'
 import { useLearnerProfile } from '../../data/useLearnerProfile'
 import { closestDeadlineGoal, groupGoalsByType, type Goal } from '../../domain/goals'
-import { localClock } from '../../domain/nextWin'
 import { errorMessageKey } from '../../i18n/errorMessages'
 import type { MessageKey } from '../../i18n/messages'
 import { useI18n } from '../../i18n/useI18n'
@@ -17,6 +16,7 @@ import { Notice } from '../../ui/Notice'
 import { GoalCard } from './GoalCard'
 import { GoalForm } from './GoalForm'
 import { useGoals } from './useGoals'
+import { useSouthAfricanToday } from '../../ui/useSouthAfricanToday'
 
 type Editor = { mode: 'new' } | { mode: 'edit'; goal: Goal } | null
 
@@ -61,7 +61,7 @@ export function GoalsScreen() {
   const [showFinished, setShowFinished] = useState(false)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const finishedId = useId()
-  const today = localClock(new Date()).today
+  const today = useSouthAfricanToday()
 
   const subjects = profile.status === 'ready' ? profile.profile.subjects : []
   const subjectName = (id: string | null) =>
