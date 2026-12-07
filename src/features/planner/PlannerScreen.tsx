@@ -3,7 +3,6 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { AppError, errorCodeOf } from '../../data/errors'
 import type { StudySession, StudySessionChanges } from '../../data/productivity'
 import { useLearnerProfile } from '../../data/useLearnerProfile'
-import { localClock } from '../../domain/nextWin'
 import { isProposal, nextSession, occupiesTime } from '../../domain/planner'
 import { addDays, clockText, minutesOfDay, saClock, saDay, weekStartOf } from '../../domain/saTime'
 import { starterPlanEmptyKeys, type StarterPlanEmptyReason } from '../../domain/starterPlan'
@@ -15,12 +14,13 @@ import { Card } from '../../ui/Card'
 import { LoadError, LoadingCard } from '../../ui/LoadStates'
 import { Notice } from '../../ui/Notice'
 import { Tabs } from '../../ui/Tabs'
+import { useSouthAfricanToday } from '../../ui/useSouthAfricanToday'
 import { UndoToast } from '../../ui/UndoToast'
 import { NextSessionCard } from './NextSessionCard'
 import { MonthView, TodayView, WeekView, type SessionListProps } from './PlannerViews'
 import { SessionForm, type SessionFormStart } from './SessionForm'
 import { SuggestedSessions, suggestedHeadingId } from './SuggestedSessions'
-import { sessionCheckboxId, useSessionText } from './sessionText'
+import { sessionCheckboxId, sessionDeleteId, useSessionText } from './sessionText'
 import { starterWeek } from './starter'
 import { usePlannerSessions, type DayRange } from './usePlannerSessions'
 
@@ -62,7 +62,7 @@ export function PlannerScreen() {
   const [params, setParams] = useSearchParams()
   const profile = useLearnerProfile()
   const now = new Date()
-  const today = localClock(now).today
+  const today = useSouthAfricanToday()
   const [tab, setTab] = useState<Tab>('today')
   const [anchor, setAnchor] = useState(today)
   // "Continue practice" on a subject goal opens the add form with that subject.
@@ -86,7 +86,15 @@ export function PlannerScreen() {
   const [acceptingAll, setAcceptingAll] = useState(false)
   const [starterBusy, setStarterBusy] = useState(false)
   const [starterEmpty, setStarterEmpty] = useState<StarterPlanEmptyReason | null>(null)
-  const deleteTimer = useRef<{ session: StudySession; timer: ReturnType<typeof setTimeout> }>(null)
+  // The delete waiting for its undo time: the time left, and the running timer unless paused.
+  const deleteTimer = useRef<{
+    session: StudySession
+    timer: ReturnType<typeof setTimeout> | null
+    remaining: number
+    startedAt: number
+  }>(null)
+  // A control to focus once the next render has drawn it, such as a restored session.
+  const focusAfterRender = useRef<string | null>(null)
 
   const subjects = profile.status === 'ready' ? profile.profile.subjects : []
   const text = useSessionText(subjects)
@@ -204,28 +212,47 @@ export function PlannerScreen() {
 
   // The session disappears at once and the delete is sent only when the undo time is over,
   // so Undo never has to rebuild a session (its source, status and streak stay as they were).
+  // The time stops while the Undo toast has focus or the pointer is over it.
+  function runDeleteTimer() {
+    const waiting = deleteTimer.current
+    if (!waiting || waiting.timer !== null) return
+    const { session } = waiting
+    waiting.startedAt = Date.now()
+    waiting.timer = setTimeout(() => {
+      deleteTimer.current = null
+      setPendingDelete(null)
+      void commitDelete(session)
+    }, waiting.remaining)
+  }
+
+  function holdDeleteTimer(held: boolean) {
+    const waiting = deleteTimer.current
+    if (!waiting) return
+    if (!held) return runDeleteTimer()
+    if (waiting.timer === null) return
+    clearTimeout(waiting.timer)
+    waiting.timer = null
+    waiting.remaining = Math.max(0, waiting.remaining - (Date.now() - waiting.startedAt))
+  }
+
   function requestDelete(session: StudySession) {
     const waiting = deleteTimer.current
     if (waiting) {
-      clearTimeout(waiting.timer)
+      if (waiting.timer !== null) clearTimeout(waiting.timer)
       void commitDelete(waiting.session)
     }
     setEditor(null)
     setMessage(null)
     setHidden((current) => new Set(current).add(session.id))
     setPendingDelete(session)
-    const timer = setTimeout(() => {
-      deleteTimer.current = null
-      setPendingDelete(null)
-      void commitDelete(session)
-    }, undoDelayMs)
-    deleteTimer.current = { session, timer }
+    deleteTimer.current = { session, timer: null, remaining: undoDelayMs, startedAt: Date.now() }
+    runDeleteTimer()
   }
 
   function undoDelete() {
     const waiting = deleteTimer.current
     if (!waiting) return
-    clearTimeout(waiting.timer)
+    if (waiting.timer !== null) clearTimeout(waiting.timer)
     deleteTimer.current = null
     setPendingDelete(null)
     setHidden((current) => {
@@ -234,7 +261,17 @@ export function PlannerScreen() {
       return next
     })
     setMessage({ tone: 'info', text: t('planner.restored') })
+    focusAfterRender.current = sessionDeleteId(waiting.session.id)
   }
+
+  useEffect(() => {
+    const id = focusAfterRender.current
+    if (id === null) return
+    const control = document.getElementById(id)
+    if (!control) return
+    focusAfterRender.current = null
+    control.focus()
+  })
 
   // Leaving the Planner sends a delete that is still waiting.
   const latestCommit = useRef(commitDelete)
@@ -245,7 +282,7 @@ export function PlannerScreen() {
     () => () => {
       const waiting = deleteTimer.current
       if (!waiting) return
-      clearTimeout(waiting.timer)
+      if (waiting.timer !== null) clearTimeout(waiting.timer)
       void latestCommit.current(waiting.session)
     },
     [],
@@ -460,14 +497,14 @@ export function PlannerScreen() {
         </>
       )}
 
-      {pendingDelete && (
-        <UndoToast
-          message={t('planner.deleted')}
-          undoLabel={t('planner.undo')}
-          undoDescription={t('planner.undoLabel')}
-          onUndo={undoDelete}
-        />
-      )}
+      <UndoToast
+        message={pendingDelete ? t('planner.deleted') : null}
+        openKey={pendingDelete?.id ?? null}
+        undoLabel={t('planner.undo')}
+        undoDescription={t('planner.undoLabel')}
+        onUndo={undoDelete}
+        onHoldChange={holdDeleteTimer}
+      />
     </div>
   )
 }

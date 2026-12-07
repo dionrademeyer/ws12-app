@@ -3,7 +3,7 @@ import type { StudySession } from '../../data/productivity'
 import { saDay } from '../../domain/saTime'
 import { useI18n } from '../../i18n/useI18n'
 import { Icon } from '../../ui/Icon'
-import { sessionCheckboxId, type useSessionText } from './sessionText'
+import { sessionCheckboxId, sessionDeleteId, type useSessionText } from './sessionText'
 
 interface SessionItemProps {
   session: StudySession
@@ -80,13 +80,21 @@ export function SessionItem({
           {session.notes && (
             <span className="text-sm break-words text-navy/70">{session.notes}</span>
           )}
+          {/* The tick box already says whether it is done, so the badge stays out of its name. */}
           <span
+            aria-hidden="true"
             className={`self-start rounded-full px-2 py-0.5 text-xs font-bold ${
               done ? 'bg-emerald-100 text-emerald-900' : 'bg-navy/5 text-navy'
             }`}
           >
             {done ? t('planner.session.done') : t('planner.session.toDo')}
           </span>
+          {later && (
+            // Shown in small text and read as the tick box's description, not its name.
+            <span id={laterId} aria-hidden="true" className="text-xs text-navy/70">
+              {t('planner.session.later')}
+            </span>
+          )}
         </span>
       </label>
       <div className={`flex shrink-0 ${compact ? 'xl:-ml-2.5' : ''}`}>
@@ -99,6 +107,7 @@ export function SessionItem({
           <Icon name="edit" className="h-5 w-5" />
         </button>
         <button
+          id={sessionDeleteId(session.id)}
           type="button"
           onClick={() => onDelete(session)}
           aria-label={t('planner.session.delete', { session: label })}
@@ -107,11 +116,6 @@ export function SessionItem({
           <Icon name="trash" className="h-5 w-5" />
         </button>
       </div>
-      {later && (
-        <span id={laterId} className="sr-only">
-          {t('planner.session.later')}
-        </span>
-      )}
     </li>
   )
 }

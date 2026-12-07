@@ -98,6 +98,10 @@ describe('Planner screen', () => {
     const tomorrow = within(panel()).getByRole('checkbox', { name: /Plan my essay/ })
     expect(tomorrow).toBeDisabled()
     expect(tomorrow).toHaveAccessibleDescription('You can tick this off on the day.')
+    expect(within(panel()).getAllByText('You can tick this off on the day.')[0]).toBeVisible()
+    // The badge is left out of the name; the tick box state says done or not.
+    expect(tomorrow).not.toHaveAccessibleName(/To do/)
+    expect(tomorrow).toHaveAccessibleName(/Plan my essay$/)
   })
 
   it('shows suggested sessions on their own, translated, and accepts or rejects them', async () => {
@@ -187,6 +191,7 @@ describe('Planner screen', () => {
     await user.type(duration, '700')
     await user.click(within(form).getByRole('button', { name: 'Save session' }))
     expect(within(form).getByText('Add what you will study.')).toBeInTheDocument()
+    expect(within(form).getByLabelText(/What will you study/)).toHaveFocus()
     expect(within(form).getByText('A session is 5 to 600 minutes long.')).toBeInTheDocument()
     expect(repository.createSession).not.toHaveBeenCalled()
 
@@ -232,7 +237,7 @@ describe('Planner screen', () => {
     expect(repository.updateSession).toHaveBeenCalledWith('demo-session-4', { notes: 'Went well' })
   })
 
-  it('deletes with undo: Undo keeps the session and nothing is sent', async () => {
+  it('deletes with undo: focus moves to Undo, then back to the restored session', async () => {
     const { user, repository } = setup()
     await screen.findByRole('checkbox', { name: /questions 4 to 6/ })
     await user.click(
@@ -240,23 +245,53 @@ describe('Planner screen', () => {
     )
     expect(screen.queryByRole('checkbox', { name: /questions 4 to 6/ })).toBeNull()
     expect(screen.getByText('Session deleted.')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Undo: bring the session back' }))
+    const undo = screen.getByRole('button', { name: 'Undo: bring the session back' })
+    expect(undo).toHaveFocus()
+    await user.keyboard('{Enter}')
     expect(screen.getByRole('checkbox', { name: /questions 4 to 6/ })).toBeInTheDocument()
     expect(screen.getByText('The session is back.')).toBeInTheDocument()
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Delete Mathematics: Past paper, questions 4 to 6' }),
+      ).toHaveFocus(),
+    )
     expect(repository.deleteSession).not.toHaveBeenCalled()
   })
 
-  it('sends the delete once the undo time is over', async () => {
+  it('keeps the toast live region in the page before any message', async () => {
+    setup()
+    await screen.findByRole('checkbox', { name: /questions 4 to 6/ })
+    const regions = screen.getAllByRole('status')
+    expect(regions.some((region) => region.textContent === '')).toBe(true)
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Delete Mathematics: Past paper, questions 4 to 6' }),
+    )
+    expect(regions.some((region) => region.textContent?.includes('Session deleted.'))).toBe(true)
+  })
+
+  it('pauses the undo time while the toast has focus or the pointer, then sends the delete', async () => {
     const { repository } = setup()
     await screen.findByRole('checkbox', { name: /questions 4 to 6/ })
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], now })
     fireEvent.click(
       screen.getByRole('button', { name: 'Delete Mathematics: Past paper, questions 4 to 6' }),
     )
-    act(() => vi.advanceTimersByTime(undoDelayMs - 100))
+    const undo = screen.getByRole('button', { name: 'Undo: bring the session back' })
+    expect(undo).toHaveFocus()
+    // Focused on Undo: no time runs out, however long the learner takes.
+    act(() => vi.advanceTimersByTime(undoDelayMs * 5))
     expect(repository.deleteSession).not.toHaveBeenCalled()
+
+    act(() => undo.blur())
+    act(() => vi.advanceTimersByTime(undoDelayMs - 1000))
+    expect(repository.deleteSession).not.toHaveBeenCalled()
+    // The pointer over the toast stops the time again.
+    fireEvent.mouseEnter(undo.parentElement!)
+    act(() => vi.advanceTimersByTime(undoDelayMs))
+    expect(repository.deleteSession).not.toHaveBeenCalled()
+    fireEvent.mouseLeave(undo.parentElement!)
     await act(async () => {
-      vi.advanceTimersByTime(200)
+      vi.advanceTimersByTime(1000)
     })
     expect(repository.deleteSession).toHaveBeenCalledWith('demo-session-5')
     expect(screen.queryByText('Session deleted.')).toBeNull()

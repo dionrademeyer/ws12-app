@@ -12,6 +12,10 @@ export function sessionCheckboxId(sessionId: string): string {
   return `session-toggle-${sessionId}`
 }
 
+export function sessionDeleteId(sessionId: string): string {
+  return `session-delete-${sessionId}`
+}
+
 export function endsAt(session: Pick<PlannerSession, 'startsAt' | 'durationMinutes'>): string {
   return new Date(Date.parse(session.startsAt) + session.durationMinutes * 60_000).toISOString()
 }
