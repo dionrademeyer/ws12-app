@@ -10,6 +10,8 @@ export interface Query<T> {
   state: QueryState<T>
   retry: () => void
   setData: (data: T) => void
+  // Changes loaded data in place, for example after a save; does nothing while loading.
+  updateData: (change: (data: T) => T) => void
 }
 
 // Loads data through the session's repository with loading, error and retry states.
@@ -43,9 +45,18 @@ export function useRepositoryQuery<T>(
 
   const setData = useCallback((data: T) => setState({ status: 'ready', data }), [])
 
+  const updateData = useCallback(
+    (change: (data: T) => T) =>
+      setState((current) =>
+        current.status === 'ready' ? { status: 'ready', data: change(current.data) } : current,
+      ),
+    [],
+  )
+
   return {
     state: repository ? state : { status: 'error', code: 'not_signed_in' },
     retry,
     setData,
+    updateData,
   }
 }

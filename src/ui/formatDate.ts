@@ -22,3 +22,30 @@ export function formatTime(value: string, language: Language): string {
     timeZone: 'Africa/Johannesburg',
   })
 }
+
+function calendarDay(day: string): Date {
+  return new Date(`${day}T12:00:00Z`)
+}
+
+// A calendar day with its weekday, for example "Tuesday 8 December" or "Tue 8 Dec".
+export function formatDayLabel(
+  day: string,
+  language: Language,
+  style: 'long' | 'short' = 'long',
+): string {
+  return calendarDay(day).toLocaleDateString(locales[language], {
+    weekday: style,
+    day: 'numeric',
+    month: style,
+    timeZone: 'UTC',
+  })
+}
+
+// A month such as 2027-05, for example "May 2027".
+export function formatMonth(month: string, language: Language): string {
+  return calendarDay(`${month}-01`).toLocaleDateString(locales[language], {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
+}
