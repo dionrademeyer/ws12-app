@@ -4,9 +4,11 @@ import type { SessionProposal } from '../domain/sessionProposals'
 
 // Contract for the future Study Planner Agent (Product Bible 7.2 and 7.5). Not built yet: the
 // agent will run in the ai-gateway edge function with the propose_study_sessions tool only.
-// It proposes; it never writes. Its proposals reach the Planner as source 'ai' and are saved
-// only when the learner accepts them. Before they are shown, the app passes them through
-// dropOverlappingProposals so nothing clashes with sessions the learner already has.
+// It proposes and never plans: with the service role it writes study_sessions rows with source
+// 'ai', which the server always saves with status 'proposed' (docs/api-contract.md). They become
+// 'planned' only when the learner accepts them, and rejecting one deletes it. Before writing,
+// the proposals go through dropOverlappingProposals so nothing clashes with sessions the
+// learner already has.
 
 export interface StudyPlannerAgentInput {
   language: Language
