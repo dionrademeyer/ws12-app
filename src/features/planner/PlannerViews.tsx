@@ -78,7 +78,7 @@ function PeriodNav({
         type="button"
         onClick={onPrevious}
         aria-label={previousLabel}
-        className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-navy shadow-sm ring-1 ring-navy/10 hover:bg-indigo/5"
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-navy shadow-sm ring-1 ring-navy/10 hover:bg-indigo/5"
       >
         <Icon name="back" className="h-5 w-5" />
       </button>
@@ -89,7 +89,7 @@ function PeriodNav({
         type="button"
         onClick={onNext}
         aria-label={nextLabel}
-        className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-navy shadow-sm ring-1 ring-navy/10 hover:bg-indigo/5"
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-navy shadow-sm ring-1 ring-navy/10 hover:bg-indigo/5"
       >
         <Icon name="back" className="h-5 w-5 rotate-180" />
       </button>

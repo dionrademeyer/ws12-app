@@ -50,8 +50,8 @@ export function SessionItem({
       <label
         htmlFor={checkboxId}
         className={`flex min-h-11 min-w-0 flex-1 items-start gap-3 py-1 ${
-          later ? 'cursor-default' : 'cursor-pointer'
-        }`}
+          compact ? 'xl:flex-col xl:gap-2 xl:text-sm' : ''
+        } ${later ? 'cursor-default' : 'cursor-pointer'}`}
       >
         <input
           id={checkboxId}
@@ -65,11 +65,11 @@ export function SessionItem({
           }}
           className="mt-0.5 h-6 w-6 shrink-0 cursor-pointer accent-indigo disabled:cursor-not-allowed"
         />
-        <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="flex min-w-0 flex-col gap-0.5 hyphens-auto">
           <span className="text-sm font-semibold text-navy/75">
             {text.timeRange(session)}
             <span className="sr-only">, </span>
-            <span className="ml-2 rounded-full bg-navy/5 px-2 py-0.5 text-xs font-bold text-navy">
+            <span className="ml-2 inline-block rounded-full bg-navy/5 px-2 py-0.5 text-xs font-bold text-navy">
               {t('planner.session.duration', { minutes: session.durationMinutes })}
             </span>
           </span>
@@ -89,7 +89,7 @@ export function SessionItem({
           </span>
         </span>
       </label>
-      <div className={`flex shrink-0 ${compact ? 'xl:pl-6' : ''}`}>
+      <div className={`flex shrink-0 ${compact ? 'xl:-ml-2.5' : ''}`}>
         <button
           type="button"
           onClick={() => onEdit(session)}
