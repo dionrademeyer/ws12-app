@@ -73,3 +73,11 @@ export const ParentConsentScreen = lazy(() =>
 export const OnboardingScreen = lazy(() =>
   import('../features/onboarding/OnboardingScreen').then((m) => ({ default: m.OnboardingScreen })),
 )
+
+export const GoalsScreen = lazy(() =>
+  import('../features/goals/GoalsScreen').then((m) => ({ default: m.GoalsScreen })),
+)
+
+export const PlannerScreen = lazy(() =>
+  import('../features/planner/PlannerScreen').then((m) => ({ default: m.PlannerScreen })),
+)

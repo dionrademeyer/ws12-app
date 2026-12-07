@@ -79,16 +79,16 @@ function byStart(a: PlannerSession, b: PlannerSession): number {
   return Date.parse(a.startsAt) - Date.parse(b.startsAt) || compareText(a.id, b.id)
 }
 
-export function sortSessions(sessions: readonly PlannerSession[]): PlannerSession[] {
+export function sortSessions<T extends PlannerSession>(sessions: readonly T[]): T[] {
   return [...sessions].sort(byStart)
 }
 
 // Existing sessions that a new or edited session would overlap. Pass the edited session's id
 // so it is not compared with its own saved copy.
-export function findOverlaps(
+export function findOverlaps<T extends PlannerSession>(
   span: TimeSpan & { id?: string },
-  sessions: readonly PlannerSession[],
-): PlannerSession[] {
+  sessions: readonly T[],
+): T[] {
   return sortSessions(
     sessions.filter(
       (session) => session.id !== span.id && occupiesTime(session) && spansOverlap(span, session),
@@ -96,32 +96,35 @@ export function findOverlaps(
   )
 }
 
-export function sessionsOnDay(sessions: readonly PlannerSession[], day: string): PlannerSession[] {
+export function sessionsOnDay<T extends PlannerSession>(sessions: readonly T[], day: string): T[] {
   return sortSessions(sessions.filter((session) => saDay(session.startsAt) === day))
 }
 
-export function todaySessions(sessions: readonly PlannerSession[], now: Date): PlannerSession[] {
+export function todaySessions<T extends PlannerSession>(sessions: readonly T[], now: Date): T[] {
   return sessionsOnDay(sessions, saDay(now))
 }
 
-export interface PlannerDay {
+export interface PlannerDay<T extends PlannerSession = PlannerSession> {
   day: string
   // 1 is Monday and 7 is Sunday.
   weekday: number
-  sessions: PlannerSession[]
+  sessions: T[]
 }
 
-export interface PlannerWeek {
+export interface PlannerWeek<T extends PlannerSession = PlannerSession> {
   weekStart: string
-  days: PlannerDay[]
+  days: PlannerDay<T>[]
 }
 
 // The Monday to Sunday week that holds `day`, with every day present even when it is empty.
-export function weekView(sessions: readonly PlannerSession[], day: string): PlannerWeek {
+export function weekView<T extends PlannerSession>(
+  sessions: readonly T[],
+  day: string,
+): PlannerWeek<T> {
   const weekStart = weekStartOf(day)
   const days = Array.from({ length: 7 }, (_, index) => {
     const date = addDays(weekStart, index)
-    return { day: date, weekday: index + 1, sessions: [] as PlannerSession[] }
+    return { day: date, weekday: index + 1, sessions: [] as T[] }
   })
   for (const session of sortSessions(sessions)) {
     const index = days.findIndex((entry) => entry.day === saDay(session.startsAt))
@@ -195,15 +198,18 @@ export function monthGrid(
   return { month, weeks }
 }
 
-export interface NextSession {
-  session: PlannerSession
+export interface NextSession<T extends PlannerSession = PlannerSession> {
+  session: T
   // in_progress: it has started and not yet ended. upcoming: it starts later.
   state: 'in_progress' | 'upcoming'
 }
 
 // The session behind "Start the next session": the earliest planned session that has not ended.
 // Proposals are left out until the learner accepts them.
-export function nextSession(sessions: readonly PlannerSession[], now: Date): NextSession | null {
+export function nextSession<T extends PlannerSession>(
+  sessions: readonly T[],
+  now: Date,
+): NextSession<T> | null {
   const time = now.getTime()
   const open = sortSessions(sessions).filter(
     (session) => session.status === 'planned' && spanOf(session)[1] > time,
