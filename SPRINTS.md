@@ -2,7 +2,7 @@
 
 Updated by `ws12-product-lead` after every run. A sprint is DONE only when `ws12-qa` signs off every box.
 
-**Current sprint:** Sprint 2 (BLOCKED on Didi), with Sprint 3 pulled forward (IN PROGRESS)
+**Current sprint:** Sprint 5 (next up). Sprint 2 is BLOCKED on Didi, Sprint 3 is IN PROGRESS with one box blocked on Didi, Sprint 4 is DONE (pulled forward)
 **Sprint length:** 1 week
 **Status key:** TODO / IN PROGRESS / IN REVIEW / DONE / BLOCKED
 
@@ -31,6 +31,10 @@ Updated by `ws12-product-lead` after every run. A sprint is DONE only when `ws12
 - [ ] Support email address for "Contact support" and the Help screen
 - [ ] Dashboard card order: the Product Bible 3.5 order puts "Your Next Win" last, below the whole study plan at 360px. Move it up to just after the countdown? (one line change)
 - [ ] Products and prices in the database for R99, R199 and R349 (with the tier contents), so `create-checkout` can return a sandbox checkout. Today every tier answers `not_found` by design.
+- [ ] Starter plan defaults: study bands start at 08:00 (morning), 14:00 (afternoon), 18:00 (evening) and 21:00 (late), two sessions a day, 45 minutes (60 for a past paper). Keep or change?
+- [ ] A screen for learners to change their study days and times after onboarding (today only onboarding sets them, so the starter plan can only suggest adding sessions by hand)
+- [ ] Goals: should a goal store a unit (percent, hours) so study and personal goals show "10 hours" rather than a plain number?
+- [ ] Deleting a completed session keeps its streak credit (deliberate, so a streak cannot be lost by tidying up). Keep?
 - Full list of open questions: `docs/product-bible.md` Chapter 15
 
 ---
@@ -96,13 +100,15 @@ Verification note from Sprint 0 QA: confirm how Supabase handles Google name and
 
 Built on 2026-11-30 (commits ae13e6b to 1927ba8), proven in PGlite and demo mode only. Tip of the Day shows only approved tips from the tips table; none exist yet, so the demo uses a labelled sample. `study_activity` is now server-written only (Product Bible 6.1 and 6.3 updated).
 
-## Sprint 4 - Productivity (status: TODO)
+## Sprint 4 - Productivity (status: DONE)
 
-- [ ] Goals: create, edit, progress, deadline, action button
-- [ ] Planner: today, week, month; add, edit, delete, complete sessions
-- [ ] Streak engine hardened (time zones, missed days)
-- [ ] Planner built so AI can generate sessions later
-- [ ] QA sign-off
+- [x] Goals: create, edit, progress, deadline, action button
+- [x] Planner: today, week, month; add, edit, delete, complete sessions
+- [x] Streak engine hardened (time zones, missed days)
+- [x] Planner built so AI can generate sessions later
+- [x] QA sign-off
+
+Pulled forward and built on 2026-12-07 (commits c8865be to 2bc82bc). QA signed off every box in round 2. Proven in PGlite and demo mode only; the migration `20261207000100_productivity.sql` is not applied to any project. Contract in `docs/api-contract.md` ("Goals and Planner functions (Sprint 4)").
 
 ## Sprint 5 - Intelligence (status: TODO)
 
@@ -136,6 +142,15 @@ Built on 2026-11-30 (commits ae13e6b to 1927ba8), proven in PGlite and demo mode
 ## Run log
 
 Newest first. One entry per run: date, sprint, what was done, what QA found, what is blocked.
+
+### 2026-12-07 - Sprint 4 (DONE, pulled forward), Sprint 2 (BLOCKED), Sprint 3 (IN PROGRESS)
+
+- Nothing new from Didi, so Sprint 2 boxes 1, 4, 5 and 8 and the Sprint 3 weekly unlock box stay BLOCKED. Sprint 4 needs nothing from Didi, so it was pulled forward.
+- The coordinator ran `ws12-supabase`, `ws12-ai`, `ws12-frontend` and `ws12-qa` directly, as in earlier runs.
+- Built: migration for goal rules (marks 0 to 100, no past deadlines by South African date, subject goals need a subject), planner sessions with `my_study_sessions`, `complete_study_session`, `accept_session_proposal`, `reject_session_proposal` and `create_starter_plan`; template and ai rows always start as proposed and never count until accepted; one shared streak rebuild for tasks and sessions in Africa/Johannesburg time; pure planner, goals, starter plan and proposal logic in `src/domain`; Study Planner Agent types in `src/ai`; Goals screen (cards by type, progress, closest deadline, form with inline errors and the lower target warning); Planner screen (Today, Week, Month, add, edit, delete with undo, complete, suggested sessions, starter plan); EN and AF strings; demo goals and sessions for Thabo. Also fixed the last run's notes: `library-download` and `request-consent` now answer `server_error` with CORS headers, and edge functions log only an error's name and code (POPIA).
+- QA round 1: PASS on boxes 1 to 4, FAIL on sign-off: focus was lost on session delete and undo, so keyboard users could miss Undo. Fixed with focus on Undo, focus back to the restored session and a timer that waits while the toast has focus; also a visible later-day hint, today rolling over at SA midnight, focus on the first form error and a corrected agent comment. Round 2: PASS on all five boxes. 771 tests pass (52 files); format, copy, lint, type check and build pass; 360, 768, 1024 and 1440 px checked with Playwright.
+- Non-blocking notes for later: the undo countdown only starts once focus leaves the toast; deleting a completed session keeps its streak credit (question for Didi); deleting a subject from the reference list would fail on subject goals that use it; starter plan activities are stored as i18n keys, so Sprint 5 parent summaries must translate them; demo goal and session text stays English in Afrikaans; the Next Win snapshot does not pass goals yet (Sprint 5 recommendation v2); new Afrikaans strings need the first-language review.
+- Blocked: Sprint 2 live sign-in, library and payments (Supabase project, Google OAuth client, sandbox keys); Sprint 3 weekly unlock (unlock rule). Next run: Sprint 5 Intelligence.
 
 ### 2026-11-30 - Sprint 2 (BLOCKED), Sprint 3 (IN PROGRESS)
 
