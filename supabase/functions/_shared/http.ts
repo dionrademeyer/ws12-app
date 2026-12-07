@@ -104,3 +104,14 @@ export async function readJsonObject(request: Request): Promise<Record<string, u
 }
 
 export type EnvReader = (name: string) => string | undefined
+
+// What an unexpected failure may put in the logs: its name and code only. The message or the
+// whole error object can carry personal details such as a parent's email address (POPIA).
+export function errorSummary(error: unknown): { name: string; code: string | null } {
+  if (typeof error !== 'object' || error === null) return { name: typeof error, code: null }
+  const { name, code } = error as { name?: unknown; code?: unknown }
+  return {
+    name: typeof name === 'string' ? name : 'Error',
+    code: typeof code === 'string' || typeof code === 'number' ? String(code) : null,
+  }
+}

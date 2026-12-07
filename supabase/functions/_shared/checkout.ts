@@ -11,6 +11,7 @@ import {
   CodedError,
   corsHeaders,
   errorResponse,
+  errorSummary,
   jsonResponse,
   parseOrigins,
   readJsonObject,
@@ -209,7 +210,7 @@ export function createCheckoutHandler(deps: CreateCheckoutDeps) {
     try {
       return await startCheckout(deps, request, cors)
     } catch (error) {
-      console.error('create-checkout failed', error)
+      console.error('create-checkout failed', errorSummary(error))
       return jsonResponse(500, { error: 'server_error' }, cors)
     }
   }

@@ -5,6 +5,7 @@ import {
   CodedError,
   corsHeaders,
   errorResponse,
+  errorSummary,
   jsonResponse,
   parseOrigins,
   readJsonObject,
@@ -40,7 +41,7 @@ export function createLibraryDownloadHandler(deps: LibraryDownloadDeps) {
     try {
       return await signDownload(deps, request, cors)
     } catch (error) {
-      console.error('library-download failed', error)
+      console.error('library-download failed', errorSummary(error))
       return jsonResponse(500, { error: 'server_error' }, cors)
     }
   }

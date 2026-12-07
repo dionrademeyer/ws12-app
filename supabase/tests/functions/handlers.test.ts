@@ -9,7 +9,7 @@ import {
   importContactKey,
   type ContactKey,
 } from '../../functions/_shared/contact.ts'
-import { codedOrThrow } from '../../functions/_shared/http.ts'
+import { codedOrThrow, errorSummary } from '../../functions/_shared/http.ts'
 import { createLibraryDownloadHandler } from '../../functions/_shared/libraryDownload.ts'
 import {
   createPayfastItnHandler,
@@ -243,6 +243,9 @@ describe('request-consent', () => {
       expect(response.headers.get('Content-Type')).toBe('application/json')
       expect(await response.json()).toEqual({ error: 'server_error' })
       expect(logged).toHaveBeenCalledTimes(1)
+      // Only the name and code are logged, never the message or the parent's email address.
+      expect(logged).toHaveBeenCalledWith('request-consent failed', { name: 'Error', code: null })
+      expect(JSON.stringify(logged.mock.calls)).not.toContain('outage.parent@example.test')
     } finally {
       logged.mockRestore()
     }
@@ -714,5 +717,14 @@ describe('stripe-webhook', () => {
     const response = await handle(stripeRequest(checkoutEvent('evt_s9')))
     expect(response.status).toBe(503)
     expect(record).not.toHaveBeenCalled()
+  })
+})
+
+describe('errorSummary', () => {
+  it('keeps only the name and code of an error', () => {
+    const error = Object.assign(new TypeError('parent@example.test was refused'), { code: '23505' })
+    expect(errorSummary(error)).toEqual({ name: 'TypeError', code: '23505' })
+    expect(errorSummary('text with parent@example.test')).toEqual({ name: 'string', code: null })
+    expect(errorSummary(null)).toEqual({ name: 'object', code: null })
   })
 })

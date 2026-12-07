@@ -15,6 +15,7 @@ import {
   CodedError,
   corsHeaders,
   errorResponse,
+  errorSummary,
   jsonResponse,
   parseOrigins,
   readJsonObject,
@@ -62,7 +63,7 @@ export function createRequestConsentHandler(deps: RequestConsentDeps) {
       return await openConsentRequest(deps, request, cors)
     } catch (error) {
       if (error instanceof CodedError) return errorResponse(error.code, {}, cors)
-      console.error('request-consent failed', error)
+      console.error('request-consent failed', errorSummary(error))
       return jsonResponse(500, { error: 'server_error' }, cors)
     }
   }
