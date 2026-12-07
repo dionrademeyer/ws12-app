@@ -352,9 +352,11 @@ describe('learner isolation', () => {
       const column =
         table === 'assessment_attempts'
           ? 'shared_with_parent'
-          : table === 'study_tasks'
+          : table === 'study_tasks' || table === 'goals'
             ? 'title'
-            : 'learner_id'
+            : table === 'study_sessions'
+              ? 'activity'
+              : 'learner_id'
       await asUser(db, learnerA, async (tx) => {
         const updated = await tx.query(
           `update public.${table} set ${column} = ${column} where learner_id = $1`,
@@ -1209,10 +1211,22 @@ describe('client privileges', () => {
   ]
   const studyTables = learnerOwnedTables.filter((table) => table !== 'assessment_attempts')
   // Sprint 3: study_activity is server-written; study_tasks.completed_at changes only through
-  // complete_study_task(), so tasks get column grants.
+  // complete_study_task(), so tasks get column grants. Sprint 4: goals.completed_at and the
+  // session source, status and completed_at are server-written, so those get column grants too.
+  const columnGrantedStudyTables = ['study_activity', 'study_tasks', 'goals', 'study_sessions']
   const fullyWritableStudyTables = studyTables.filter(
-    (table) => table !== 'study_activity' && table !== 'study_tasks',
+    (table) => !columnGrantedStudyTables.includes(table),
   )
+  const goalEditable = [
+    'current_value',
+    'deadline',
+    'status',
+    'subject_id',
+    'target_value',
+    'title',
+    'type',
+  ]
+  const sessionEditable = ['activity', 'duration_minutes', 'notes', 'starts_at', 'subject_id']
   const taskEditable = [
     'due_on',
     'end_time',
@@ -1293,6 +1307,8 @@ describe('client privileges', () => {
     ]),
     ...onColumns('INSERT', 'analytics_events', ['event', 'props', 'user_id']),
     ...onColumns('INSERT', 'study_tasks', [...taskEditable, 'id', 'learner_id']),
+    ...onColumns('INSERT', 'goals', [...goalEditable, 'id', 'learner_id']),
+    ...onColumns('INSERT', 'study_sessions', [...sessionEditable, 'id', 'learner_id']),
     ...on('UPDATE', [
       ...adminWritable,
       ...fullyWritableStudyTables,
@@ -1309,10 +1325,14 @@ describe('client privileges', () => {
     ...onColumns('UPDATE', 'profiles', profileWritable),
     ...onColumns('UPDATE', 'recommendations', ['acted_at']),
     ...onColumns('UPDATE', 'study_tasks', taskEditable),
+    ...onColumns('UPDATE', 'goals', goalEditable),
+    ...onColumns('UPDATE', 'study_sessions', sessionEditable),
     ...on('DELETE', [
       ...adminWritable,
       ...fullyWritableStudyTables,
       'study_tasks',
+      'goals',
+      'study_sessions',
       'assessment_attempts',
       'user_roles',
     ]),
@@ -1320,14 +1340,18 @@ describe('client privileges', () => {
 
   const expectedFunctionGrants = [
     'accept_link(uuid)',
+    'accept_session_proposal(uuid)',
+    'app_now()',
     'can_read_content_body(uuid)',
     'checkout_product(text)',
     'claim_entitlements()',
     'claim_parent_role()',
+    'complete_study_session(uuid,boolean)',
     'complete_study_task(uuid,boolean)',
     'consent_request_for_parent(uuid)',
     'content_body(uuid)',
     'create_invite(text)',
+    'create_starter_plan(jsonb)',
     'declare_age(boolean)',
     'decline_consent(uuid)',
     'give_consent(uuid)',
@@ -1340,10 +1364,13 @@ describe('client privileges', () => {
     'my_account_state()',
     'my_family()',
     'my_library()',
+    'my_study_sessions(date,date)',
     'parent_learner_summary(uuid)',
     'redeem_invite(text)',
+    'reject_session_proposal(uuid)',
     'remove_link(uuid)',
     'request_consent(text,text)',
+    'sa_today()',
     'save_onboarding(jsonb)',
     'set_language(text)',
     'tip_of_the_day(date)',
