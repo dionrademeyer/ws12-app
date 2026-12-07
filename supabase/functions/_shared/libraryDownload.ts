@@ -31,32 +31,47 @@ export function readLibraryDownloadOrigins(env: EnvReader): string[] {
   return parseOrigins(env('ALLOWED_ORIGINS'))
 }
 
+// Anything unexpected (a database outage, a storage failure) is logged and answered with
+// server_error, still with the CORS headers so the browser lets the app read the code.
 export function createLibraryDownloadHandler(deps: LibraryDownloadDeps) {
   return async (request: Request): Promise<Response> => {
     const cors = corsHeaders(request, deps.allowedOrigins)
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors })
-    if (request.method !== 'POST') return errorResponse('invalid_input', {}, cors)
-
-    const authorization = request.headers.get('Authorization') ?? ''
-    if (!authorization.startsWith('Bearer ')) return errorResponse('not_signed_in', {}, cors)
-
-    const body = await readJsonObject(request)
-    const fileId = typeof body?.file_id === 'string' ? body.file_id : ''
-    if (!uuidPattern.test(fileId)) return errorResponse('invalid_input', {}, cors)
-
-    let path: string
     try {
-      path = await deps.downloadPath(authorization, fileId)
+      return await signDownload(deps, request, cors)
     } catch (error) {
-      if (!(error instanceof CodedError)) throw error
-      if (error.code === 'not_allowed') {
-        const purchaseRef = await deps.latestPurchaseRef(authorization)
-        return errorResponse('not_allowed', { purchase_ref: purchaseRef }, cors)
-      }
-      return errorResponse(error.code, {}, cors)
+      console.error('library-download failed', error)
+      return jsonResponse(500, { error: 'server_error' }, cors)
     }
-
-    const url = await deps.createSignedUrl(LIBRARY_BUCKET, path, SIGNED_URL_SECONDS)
-    return jsonResponse(200, { url, expires_in: SIGNED_URL_SECONDS }, cors)
   }
+}
+
+async function signDownload(
+  deps: LibraryDownloadDeps,
+  request: Request,
+  cors: Record<string, string>,
+): Promise<Response> {
+  if (request.method !== 'POST') return errorResponse('invalid_input', {}, cors)
+
+  const authorization = request.headers.get('Authorization') ?? ''
+  if (!authorization.startsWith('Bearer ')) return errorResponse('not_signed_in', {}, cors)
+
+  const body = await readJsonObject(request)
+  const fileId = typeof body?.file_id === 'string' ? body.file_id : ''
+  if (!uuidPattern.test(fileId)) return errorResponse('invalid_input', {}, cors)
+
+  let path: string
+  try {
+    path = await deps.downloadPath(authorization, fileId)
+  } catch (error) {
+    if (!(error instanceof CodedError)) throw error
+    if (error.code === 'not_allowed') {
+      const purchaseRef = await deps.latestPurchaseRef(authorization)
+      return errorResponse('not_allowed', { purchase_ref: purchaseRef }, cors)
+    }
+    return errorResponse(error.code, {}, cors)
+  }
+
+  const url = await deps.createSignedUrl(LIBRARY_BUCKET, path, SIGNED_URL_SECONDS)
+  return jsonResponse(200, { url, expires_in: SIGNED_URL_SECONDS }, cors)
 }

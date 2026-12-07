@@ -52,36 +52,47 @@ export async function readRequestConsentConfig(env: EnvReader): Promise<RequestC
   }
 }
 
+// Anything unexpected (a database outage, a failed encryption or send) is logged and answered
+// with server_error, still with the CORS headers so the browser lets the app read the code.
 export function createRequestConsentHandler(deps: RequestConsentDeps) {
   return async (request: Request): Promise<Response> => {
     const cors = corsHeaders(request, deps.config.allowedOrigins)
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors })
-    if (request.method !== 'POST') return errorResponse('invalid_input', {}, cors)
-
-    const authorization = request.headers.get('Authorization') ?? ''
-    if (!authorization.startsWith('Bearer ')) return errorResponse('not_signed_in', {}, cors)
-
-    const body = await readJsonObject(request)
-    const contact = typeof body?.contact === 'string' ? body.contact : ''
-    if (body?.channel !== 'email' || !isEmail(contact)) {
-      return errorResponse('invalid_input', {}, cors)
-    }
-
     try {
-      const hash = await contactHash(contact)
-      const consentId = await deps.requestConsent(authorization, hash, CONSENT_POLICY_VERSION)
-      const encrypted = await encryptContact(contact, deps.config.contactKey)
-      await deps.storeContact(consentId, 'email', encrypted)
-
-      let sent = false
-      if (deps.config.sendingEnabled && deps.sendConsentMessage) {
-        await deps.sendConsentMessage({ consentId, channel: 'email', contact })
-        sent = true
-      }
-      return jsonResponse(200, { consent_id: consentId, sent }, cors)
+      return await openConsentRequest(deps, request, cors)
     } catch (error) {
       if (error instanceof CodedError) return errorResponse(error.code, {}, cors)
-      throw error
+      console.error('request-consent failed', error)
+      return jsonResponse(500, { error: 'server_error' }, cors)
     }
   }
+}
+
+async function openConsentRequest(
+  deps: RequestConsentDeps,
+  request: Request,
+  cors: Record<string, string>,
+): Promise<Response> {
+  if (request.method !== 'POST') return errorResponse('invalid_input', {}, cors)
+
+  const authorization = request.headers.get('Authorization') ?? ''
+  if (!authorization.startsWith('Bearer ')) return errorResponse('not_signed_in', {}, cors)
+
+  const body = await readJsonObject(request)
+  const contact = typeof body?.contact === 'string' ? body.contact : ''
+  if (body?.channel !== 'email' || !isEmail(contact)) {
+    return errorResponse('invalid_input', {}, cors)
+  }
+
+  const hash = await contactHash(contact)
+  const consentId = await deps.requestConsent(authorization, hash, CONSENT_POLICY_VERSION)
+  const encrypted = await encryptContact(contact, deps.config.contactKey)
+  await deps.storeContact(consentId, 'email', encrypted)
+
+  let sent = false
+  if (deps.config.sendingEnabled && deps.sendConsentMessage) {
+    await deps.sendConsentMessage({ consentId, channel: 'email', contact })
+    sent = true
+  }
+  return jsonResponse(200, { consent_id: consentId, sent }, cors)
 }

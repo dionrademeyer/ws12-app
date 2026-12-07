@@ -223,6 +223,31 @@ describe('request-consent', () => {
     }
   })
 
+  it('answers an unexpected failure with server_error and the CORS headers', async () => {
+    const origin = 'https://app.winstrat12.co.za'
+    const learner = await createMinorLearner(db, 'consent.fn.outage@example.test')
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const failing = createRequestConsentHandler({
+        config: { contactKey, sendingEnabled: false, allowedOrigins: [origin] },
+        requestConsent: async () => 'consent-id',
+        storeContact: async () => {
+          throw new Error('connection refused')
+        },
+      })
+      const response = await failing(
+        post({ channel: 'email', contact: 'outage.parent@example.test' }, bearer(learner), origin),
+      )
+      expect(response.status).toBe(500)
+      expect(response.headers.get('Access-Control-Allow-Origin')).toBe(origin)
+      expect(response.headers.get('Content-Type')).toBe('application/json')
+      expect(await response.json()).toEqual({ error: 'server_error' })
+      expect(logged).toHaveBeenCalledTimes(1)
+    } finally {
+      logged.mockRestore()
+    }
+  })
+
   it('answers CORS preflight for listed origins only', async () => {
     const { handle } = handler()
     const preflight = (origin: string) =>
@@ -344,6 +369,50 @@ describe('library-download', () => {
     const missing = await post({ file_id: '00000000-0000-4000-8000-000000000000' }, bearer(learner))
     expect(missing.status).toBe(404)
     expect(await missing.json()).toEqual({ error: 'not_found' })
+  })
+
+  it('answers an unexpected failure with server_error and the CORS headers', async () => {
+    const origin = 'https://app.winstrat12.co.za'
+    const learner = await createAdultLearner(db, 'download.fn.outage@example.test')
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const failing = (deps: Partial<Parameters<typeof createLibraryDownloadHandler>[0]>) =>
+        createLibraryDownloadHandler({
+          allowedOrigins: [origin],
+          downloadPath: async () => 'planners/week.pdf',
+          latestPurchaseRef: async () => null,
+          createSignedUrl: async () => 'https://storage.test/x',
+          ...deps,
+        })
+      const request = () =>
+        new Request('https://functions.test/library-download', {
+          method: 'POST',
+          headers: { Authorization: bearer(learner), Origin: origin },
+          body: JSON.stringify({ file_id: freeFile }),
+        })
+
+      const storageDown = await failing({
+        createSignedUrl: async () => {
+          throw new Error('storage unavailable')
+        },
+      })(request())
+      expect(storageDown.status).toBe(500)
+      expect(storageDown.headers.get('Access-Control-Allow-Origin')).toBe(origin)
+      expect(storageDown.headers.get('Content-Type')).toBe('application/json')
+      expect(await storageDown.json()).toEqual({ error: 'server_error' })
+
+      const databaseDown = await failing({
+        downloadPath: async () => {
+          throw new Error('connection refused')
+        },
+      })(request())
+      expect(databaseDown.status).toBe(500)
+      expect(databaseDown.headers.get('Access-Control-Allow-Origin')).toBe(origin)
+      expect(await databaseDown.json()).toEqual({ error: 'server_error' })
+      expect(logged).toHaveBeenCalledTimes(2)
+    } finally {
+      logged.mockRestore()
+    }
   })
 })
 
