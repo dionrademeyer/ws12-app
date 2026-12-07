@@ -159,6 +159,8 @@ describe('Goals screen', () => {
     expect(within(form).getByText('Enter a number of 0 or more.')).toBeInTheDocument()
     expect(within(form).getByText('Choose a deadline from today onwards.')).toBeInTheDocument()
     expect(within(form).getByLabelText(/Your goal/)).toHaveAttribute('aria-invalid', 'true')
+    // Focus moves to the first field with an error.
+    expect(within(form).getByRole('combobox', { name: 'Subject' })).toHaveFocus()
     expect(repository.createGoal).not.toHaveBeenCalled()
   })
 
@@ -200,6 +202,7 @@ describe('Goals screen', () => {
     await user.type(field, '101')
     await user.click(within(maths).getByRole('button', { name: 'Save progress' }))
     expect(within(maths).getByText('Marks are between 0 and 100.')).toBeInTheDocument()
+    expect(field).toHaveFocus()
     await user.clear(field)
     await user.type(field, '62,5')
     await user.click(within(maths).getByRole('button', { name: 'Save progress' }))

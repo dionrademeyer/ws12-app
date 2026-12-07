@@ -16,6 +16,7 @@ import { Button } from '../../ui/Button'
 import { ChoiceChips } from '../../ui/ChoiceChips'
 import { Notice } from '../../ui/Notice'
 import { TextField } from '../../ui/TextField'
+import { useFocusFirstError } from '../../ui/useFocusFirstError'
 import { numberText, parseNumber, type GoalFieldErrors } from './goalText'
 
 interface GoalFormProps {
@@ -46,6 +47,7 @@ export function GoalForm({ initial, subjects, today, onSave, onCancel }: GoalFor
   const [errors, setErrors] = useState<GoalFieldErrors>({})
   const [saveError, setSaveError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const [formRef, focusFirstError] = useFocusFirstError<HTMLFormElement>()
 
   useEffect(() => {
     headingRef.current?.focus()
@@ -74,7 +76,7 @@ export function GoalForm({ initial, subjects, today, onSave, onCancel }: GoalFor
     const found: GoalFieldErrors = {}
     for (const error of blocking) found[error.field] ??= t(error.key)
     setErrors(found)
-    if (blocking.length > 0) return
+    if (blocking.length > 0) return focusFirstError()
     setSaving(true)
     try {
       await onSave({
@@ -93,6 +95,7 @@ export function GoalForm({ initial, subjects, today, onSave, onCancel }: GoalFor
 
   return (
     <form
+      ref={formRef}
       aria-labelledby={headingId}
       noValidate
       onSubmit={submit}

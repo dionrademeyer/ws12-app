@@ -235,6 +235,7 @@ function ProgressForm({ goal, today, onSave, onCancel }: ProgressFormProps) {
     setSaveError(null)
     if (found || currentValue === null) {
       setError(t(found?.key ?? 'goals.error.currentInvalid'))
+      inputRef.current?.querySelector('input')?.focus()
       return
     }
     setError(null)

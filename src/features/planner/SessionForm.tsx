@@ -16,6 +16,7 @@ import { useI18n } from '../../i18n/useI18n'
 import { Button } from '../../ui/Button'
 import { Notice } from '../../ui/Notice'
 import { TextField } from '../../ui/TextField'
+import { useFocusFirstError } from '../../ui/useFocusFirstError'
 import type { useSessionText } from './sessionText'
 
 export interface SessionFormStart {
@@ -64,6 +65,7 @@ export function SessionForm({
   const [errors, setErrors] = useState<Partial<Record<SessionField, string>>>({})
   const [saveError, setSaveError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const [formRef, focusFirstError] = useFocusFirstError<HTMLFormElement>()
 
   useEffect(() => {
     headingRef.current?.focus()
@@ -93,7 +95,7 @@ export function SessionForm({
     const found: Partial<Record<SessionField, string>> = {}
     for (const error of check.errors) found[error.field] ??= t(error.key)
     setErrors(found)
-    if (!check.valid || !check.startsAt || minutes === null) return
+    if (!check.valid || !check.startsAt || minutes === null) return focusFirstError()
     setSaving(true)
     const cleanNotes = notes.trim() || null
     // A completed session keeps everything but its notes (the server refuses other changes).
@@ -120,6 +122,7 @@ export function SessionForm({
 
   return (
     <form
+      ref={formRef}
       aria-labelledby={headingId}
       noValidate
       onSubmit={submit}
