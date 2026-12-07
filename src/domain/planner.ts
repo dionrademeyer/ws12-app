@@ -1,0 +1,271 @@
+// Planner logic (Product Bible 3.8): Today, Week and Month views, the next session to start,
+// overlap checks and validation of the add or edit form. Times are read in South African time.
+
+import { addDays, compareText, isClockTime, isDay, saDay, saTimestamp, weekStartOf } from './saTime'
+
+export type SessionSource = 'learner' | 'template' | 'ai'
+export type SessionStatus = 'planned' | 'completed' | 'skipped'
+
+export interface PlannerSession {
+  id: string
+  subjectId: string | null
+  // Free text typed by the learner, or one of plannerActivityKeys for template and AI sessions.
+  activity: string
+  // ISO timestamp from study_sessions.starts_at.
+  startsAt: string
+  durationMinutes: number
+  notes: string | null
+  status: SessionStatus
+  source: SessionSource
+}
+
+// Generic study activities for sessions the app suggests. They name a way of studying, never
+// lesson content, so a suggested session cannot carry invented educational material.
+export const plannerActivityKeys = [
+  'planner.activity.revise',
+  'planner.activity.practice',
+  'planner.activity.summarise',
+  'planner.activity.pastPaper',
+] as const
+
+export type PlannerActivityKey = (typeof plannerActivityKeys)[number]
+
+export function isPlannerActivityKey(value: string): value is PlannerActivityKey {
+  return (plannerActivityKeys as readonly string[]).includes(value)
+}
+
+export const sessionLimits = {
+  minMinutes: 5,
+  maxMinutes: 600,
+  maxActivityLength: 200,
+  maxNotesLength: 2000,
+} as const
+
+interface TimeSpan {
+  startsAt: string
+  durationMinutes: number
+}
+
+function spanOf(span: TimeSpan): [number, number] {
+  const start = Date.parse(span.startsAt)
+  return [start, start + span.durationMinutes * 60_000]
+}
+
+// Sessions that only touch (one ends at 10:00, the next starts at 10:00) do not overlap.
+export function spansOverlap(a: TimeSpan, b: TimeSpan): boolean {
+  const [aStart, aEnd] = spanOf(a)
+  const [bStart, bEnd] = spanOf(b)
+  return aStart < bEnd && bStart < aEnd
+}
+
+// A skipped session no longer holds its time, so it never blocks another one.
+export function occupiesTime(session: Pick<PlannerSession, 'status'>): boolean {
+  return session.status !== 'skipped'
+}
+
+function byStart(a: PlannerSession, b: PlannerSession): number {
+  return Date.parse(a.startsAt) - Date.parse(b.startsAt) || compareText(a.id, b.id)
+}
+
+export function sortSessions(sessions: readonly PlannerSession[]): PlannerSession[] {
+  return [...sessions].sort(byStart)
+}
+
+// Existing sessions that a new or edited session would overlap. Pass the edited session's id
+// so it is not compared with its own saved copy.
+export function findOverlaps(
+  span: TimeSpan & { id?: string },
+  sessions: readonly PlannerSession[],
+): PlannerSession[] {
+  return sortSessions(
+    sessions.filter(
+      (session) => session.id !== span.id && occupiesTime(session) && spansOverlap(span, session),
+    ),
+  )
+}
+
+export function sessionsOnDay(sessions: readonly PlannerSession[], day: string): PlannerSession[] {
+  return sortSessions(sessions.filter((session) => saDay(session.startsAt) === day))
+}
+
+export function todaySessions(sessions: readonly PlannerSession[], now: Date): PlannerSession[] {
+  return sessionsOnDay(sessions, saDay(now))
+}
+
+export interface PlannerDay {
+  day: string
+  // 1 is Monday and 7 is Sunday.
+  weekday: number
+  sessions: PlannerSession[]
+}
+
+export interface PlannerWeek {
+  weekStart: string
+  days: PlannerDay[]
+}
+
+// The Monday to Sunday week that holds `day`, with every day present even when it is empty.
+export function weekView(sessions: readonly PlannerSession[], day: string): PlannerWeek {
+  const weekStart = weekStartOf(day)
+  const days = Array.from({ length: 7 }, (_, index) => {
+    const date = addDays(weekStart, index)
+    return { day: date, weekday: index + 1, sessions: [] as PlannerSession[] }
+  })
+  for (const session of sortSessions(sessions)) {
+    const index = days.findIndex((entry) => entry.day === saDay(session.startsAt))
+    days[index]?.sessions.push(session)
+  }
+  return { weekStart, days }
+}
+
+export interface MonthCell {
+  day: string
+  inMonth: boolean
+  isToday: boolean
+  // Sessions that still count: planned and completed. Skipped ones are counted on their own.
+  total: number
+  completed: number
+  skipped: number
+  allDone: boolean
+}
+
+export interface MonthGrid {
+  // YYYY-MM
+  month: string
+  // Whole weeks, Monday first, padded with days from the months either side.
+  weeks: MonthCell[][]
+}
+
+const monthPattern = /^(\d{4})-(0[1-9]|1[0-2])$/
+
+export function monthGrid(
+  sessions: readonly PlannerSession[],
+  month: string,
+  today: string,
+): MonthGrid {
+  const found = monthPattern.exec(month)
+  if (!found) throw new RangeError(`not a month: ${month}`)
+  const first = `${month}-01`
+  // Day 0 of the following month is the last day of this one.
+  const last = new Date(Date.UTC(Number(found[1]), Number(found[2]), 0)).toISOString().slice(0, 10)
+  const gridStart = weekStartOf(first)
+  const gridEnd = addDays(weekStartOf(last), 6)
+
+  const counts = new Map<string, { total: number; completed: number; skipped: number }>()
+  for (const session of sessions) {
+    const day = saDay(session.startsAt)
+    const entry = counts.get(day) ?? { total: 0, completed: 0, skipped: 0 }
+    if (session.status === 'skipped') entry.skipped += 1
+    else entry.total += 1
+    if (session.status === 'completed') entry.completed += 1
+    counts.set(day, entry)
+  }
+
+  const weeks: MonthCell[][] = []
+  for (let day = gridStart; day <= gridEnd; day = addDays(day, 1)) {
+    if (weeks.length === 0 || weeks[weeks.length - 1]?.length === 7) weeks.push([])
+    const { total, completed, skipped } = counts.get(day) ?? { total: 0, completed: 0, skipped: 0 }
+    weeks[weeks.length - 1]?.push({
+      day,
+      inMonth: day.startsWith(month),
+      isToday: day === today,
+      total,
+      completed,
+      skipped,
+      allDone: total > 0 && completed === total,
+    })
+  }
+  return { month, weeks }
+}
+
+export interface NextSession {
+  session: PlannerSession
+  // in_progress: it has started and not yet ended. upcoming: it starts later.
+  state: 'in_progress' | 'upcoming'
+}
+
+// The session behind "Start the next session": the earliest planned session that has not ended.
+export function nextSession(sessions: readonly PlannerSession[], now: Date): NextSession | null {
+  const time = now.getTime()
+  const open = sortSessions(sessions).filter(
+    (session) => session.status === 'planned' && spanOf(session)[1] > time,
+  )
+  const session = open[0]
+  if (!session) return null
+  return { session, state: Date.parse(session.startsAt) <= time ? 'in_progress' : 'upcoming' }
+}
+
+export const sessionErrorKeys = [
+  'planner.error.activityRequired',
+  'planner.error.activityTooLong',
+  'planner.error.dayRequired',
+  'planner.error.startTimeRequired',
+  'planner.error.startTimeInvalid',
+  'planner.error.durationOutOfRange',
+  'planner.error.notesTooLong',
+] as const
+
+export type SessionErrorKey = (typeof sessionErrorKeys)[number]
+
+export type SessionField = 'activity' | 'day' | 'startTime' | 'durationMinutes' | 'notes'
+
+export interface SessionDraft {
+  // Set when editing, so the session is not reported as overlapping itself.
+  id?: string
+  subjectId: string | null
+  activity: string
+  // South African calendar day, YYYY-MM-DD.
+  day: string
+  // South African clock time, HH:MM.
+  startTime: string
+  durationMinutes: number | null
+  notes: string
+}
+
+export interface SessionDraftCheck {
+  valid: boolean
+  errors: { field: SessionField; key: SessionErrorKey }[]
+  // The ISO start time to save, once the day and time are valid.
+  startsAt: string | null
+  // Sessions this one would overlap. A warning for the learner, not a blocking error.
+  overlaps: PlannerSession[]
+}
+
+export function validateSessionDraft(
+  draft: SessionDraft,
+  existing: readonly PlannerSession[] = [],
+): SessionDraftCheck {
+  const errors: SessionDraftCheck['errors'] = []
+  const activity = draft.activity.trim()
+  if (activity.length === 0)
+    errors.push({ field: 'activity', key: 'planner.error.activityRequired' })
+  else if (activity.length > sessionLimits.maxActivityLength)
+    errors.push({ field: 'activity', key: 'planner.error.activityTooLong' })
+
+  const day = draft.day.trim()
+  if (!isDay(day)) errors.push({ field: 'day', key: 'planner.error.dayRequired' })
+
+  const time = draft.startTime.trim()
+  if (time.length === 0) errors.push({ field: 'startTime', key: 'planner.error.startTimeRequired' })
+  else if (!isClockTime(time))
+    errors.push({ field: 'startTime', key: 'planner.error.startTimeInvalid' })
+
+  const minutes = draft.durationMinutes
+  if (
+    minutes === null ||
+    !Number.isInteger(minutes) ||
+    minutes < sessionLimits.minMinutes ||
+    minutes > sessionLimits.maxMinutes
+  )
+    errors.push({ field: 'durationMinutes', key: 'planner.error.durationOutOfRange' })
+
+  if (draft.notes.trim().length > sessionLimits.maxNotesLength)
+    errors.push({ field: 'notes', key: 'planner.error.notesTooLong' })
+
+  const startsAt = isDay(day) && isClockTime(time) ? saTimestamp(day, time) : null
+  const overlaps =
+    startsAt !== null && minutes !== null && errors.length === 0
+      ? findOverlaps({ id: draft.id, startsAt, durationMinutes: minutes }, existing)
+      : []
+  return { valid: errors.length === 0, errors, startsAt, overlaps }
+}
