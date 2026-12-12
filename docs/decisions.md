@@ -17,7 +17,7 @@ Decisions made by Didi. Agents follow these and never reopen them without Didi.
 
 ## App
 
-- **Backend:** Supabase.
+- **Backend:** Supabase project "ws12-app" (ref `ycuruksuyfkfgwysqcut`, region eu-west-2 London, org WinStrat12), created 2026-12-12 at Didi's choice. The older paused projects are not used.
 - **Sign-in:** Google sign-in (email sign-in per the brief as secondary; Apple later).
 - **Parent linking:** works both ways. A parent can buy and invite their child, or a learner can sign up and add a parent.
 - **Sprints:** 1 week each. Sprint 0 (Product Bible) comes before Sprint 1.

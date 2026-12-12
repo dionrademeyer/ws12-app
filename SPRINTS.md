@@ -11,7 +11,7 @@ Updated by `ws12-product-lead` after every run. A sprint is DONE only when `ws12
 - [ ] Tier contents for R99, R199 and R349
 - [ ] Visual reference image for the dashboard
 - [ ] WS12 Constitution (if it exists)
-- [ ] Supabase project - needed now for Sprint 2. Your Supabase account already has two paused projects that look like WS12: "Winning Strategies for Grade 12" (created 2025-03, US East, Postgres 15) and "WinStrat12App" (created 2025-09, India, Postgres 17). Choose one: reuse one of them (and say whether its old data can be replaced), or approve a new project, ideally in a region close to South Africa. The agents have not touched either project.
+- [x] Supabase project: DECIDED 2026-12-12. Didi chose a new project. Created "ws12-app" (ref `ycuruksuyfkfgwysqcut`, region eu-west-2 London, org WinStrat12). Use this project. Do not touch the old paused projects ("Winning Strategies for Grade 12", "WinStrat12App", "feedback") or "procrastination-warrior". Apply the migrations here, but only to this project.
 - [ ] Google OAuth client ID for sign-in - needed by Sprint 2
 - [ ] PayFast sandbox and Stripe test keys - needed by Sprint 2 (My Library purchases)
 - [ ] Book manuscript MLS 1 to 52 in English and Afrikaans (editable format, with lesson numbers) - needed before lessons load (Sprint 4) and for Tutor content (Sprint 6)
