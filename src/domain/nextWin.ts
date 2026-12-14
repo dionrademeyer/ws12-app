@@ -1,5 +1,7 @@
-// Your Next Win, rule-based version (Product Bible 7.3). A pure function: the same snapshot
-// always gives the same single recommendation, and every recommendation says which rule chose it.
+// Your Next Win, rule-based (Product Bible 7.3), version 2 from Sprint 5: it reads the learner's
+// goals, study activity per subject, marks (weak areas) and upcoming exams. A pure function: the
+// same snapshot always gives the same single recommendation, and every recommendation says which
+// rule chose it.
 
 import { nextWinConfig, type NextWinConfig } from './nextWinConfig'
 
@@ -26,6 +28,9 @@ export type NextWinLesson =
   | { season: 'none' }
 
 export interface NextWinSubject {
+  // The subject's id, so the action can open the Planner with this subject. Optional because a
+  // snapshot may be built from names only.
+  id?: string
   code: string
   // Subject name in the learner's language.
   name: string
@@ -35,6 +40,10 @@ export interface NextWinSubject {
   recentMarks: number[]
   // Last day with practice in this subject, YYYY-MM-DD, or null for none.
   lastPracticeOn: string | null
+  // Minutes studied in this subject from Monday to today, and on the same days last week.
+  // Missing when the activity is not known, which skips the practice dropped check.
+  minutesThisWeek?: number
+  minutesLastWeek?: number
 }
 
 export interface NextWinGoal {
@@ -69,6 +78,7 @@ export const nextWinRules = [
   'read_lesson',
   'read_preview',
   'subject_practice',
+  'practice_dropped',
   'goal_behind',
   'keep_streak',
   'exam_soon',
@@ -104,6 +114,9 @@ export const nextWinMessageKeys = [
   'nextWin.subjectPractice.title',
   'nextWin.subjectPractice.body',
   'nextWin.subjectPractice.action',
+  'nextWin.practiceDropped.title',
+  'nextWin.practiceDropped.body',
+  'nextWin.practiceDropped.action',
   'nextWin.goalBehind.title',
   'nextWin.goalBehind.body',
   'nextWin.goalBehind.action',
@@ -140,6 +153,8 @@ export interface NextWin {
   actionKey: NextWinMessageKey
   params: Record<string, string | number>
   route: NextWinRoute
+  // For subject rules, the subject to preselect when the action opens the Planner.
+  subjectId?: string
 }
 
 interface LocalClock {
@@ -270,11 +285,37 @@ function readLesson(
   }
 }
 
+function subjectLink(subject: NextWinSubject): Pick<Candidate, 'subjectId'> {
+  return subject.id ? { subjectId: subject.id } : {}
+}
+
+// True when an exam starts within the exam window, from today on.
+function examIsClose(snapshot: NextWinSnapshot, clock: LocalClock, config: NextWinConfig) {
+  return snapshot.examDates.some((exam) => {
+    const days = daysBetween(clock.today, exam.date)
+    return days !== null && days >= 0 && days <= config.examWindowDays
+  })
+}
+
+// Rule 4: a weak area. A subject that needs attention (Product Bible 3.9) and has not been
+// practised for a while; with an exam close, a shorter while. Failing that, the brief's example:
+// a subject whose practice has dropped this week.
 function subjectPractice(
   snapshot: NextWinSnapshot,
   clock: LocalClock,
   config: NextWinConfig,
 ): Candidate | null {
+  return weakSubject(snapshot, clock, config) ?? practiceDropped(snapshot, clock, config)
+}
+
+function weakSubject(
+  snapshot: NextWinSnapshot,
+  clock: LocalClock,
+  config: NextWinConfig,
+): Candidate | null {
+  const gapDays = examIsClose(snapshot, clock, config)
+    ? config.examPracticeGapDays
+    : config.practiceGapDays
   const needy = snapshot.subjects.flatMap((subject) => {
     const percentage = subjectPercentage(subject, config)
     if (percentage === null || subject.targetMark === null) return []
@@ -282,7 +323,7 @@ function subjectPractice(
     if (gap < config.attentionGapPoints) return []
     const idleDays =
       subject.lastPracticeOn === null ? null : daysBetween(subject.lastPracticeOn, clock.today)
-    if (idleDays !== null && idleDays < config.practiceGapDays) return []
+    if (idleDays !== null && idleDays < gapDays) return []
     return [{ subject, percentage, gap, idleDays }]
   })
   // Ties: the biggest gap to target, then the longest without practice (never first), then code.
@@ -305,9 +346,44 @@ function subjectPractice(
       minutes: config.practiceSessionMinutes,
       mark: Math.round(pick.percentage),
       target: pick.subject.targetMark as number,
-      days: config.practiceGapDays,
+      days: gapDays,
     },
     route: '/app/planner',
+    ...subjectLink(pick.subject),
+  }
+}
+
+function practiceDropped(
+  snapshot: NextWinSnapshot,
+  clock: LocalClock,
+  config: NextWinConfig,
+): Candidate | null {
+  if (clock.weekday < config.droppedFromWeekday) return null
+  const dropped = snapshot.subjects.flatMap((subject) => {
+    const { minutesThisWeek: now, minutesLastWeek: before } = subject
+    if (now === undefined || before === undefined) return []
+    if (before < config.droppedMinLastWeekMinutes) return []
+    if (now >= before * config.droppedShare) return []
+    return [{ subject, drop: before - now }]
+  })
+  // Ties: the biggest drop in minutes, then the subject code.
+  dropped.sort((a, b) => b.drop - a.drop || compareText(a.subject.code, b.subject.code))
+  const pick = dropped[0]
+  if (!pick) return null
+  return {
+    id: `practice_dropped:${pick.subject.code}`,
+    rule: 'practice_dropped',
+    titleKey: 'nextWin.practiceDropped.title',
+    bodyKey: 'nextWin.practiceDropped.body',
+    actionKey: 'nextWin.practiceDropped.action',
+    params: {
+      subject: pick.subject.name,
+      minutes: config.practiceSessionMinutes,
+      thisWeek: pick.subject.minutesThisWeek as number,
+      lastWeek: pick.subject.minutesLastWeek as number,
+    },
+    route: '/app/planner',
+    ...subjectLink(pick.subject),
   }
 }
 

@@ -242,6 +242,97 @@ describe('recommendNextWin', () => {
     })
   })
 
+  describe('rule 4, version 2: weak areas, exams and practice that dropped', () => {
+    const wednesday = at('2027-05-12T10:00:00')
+    const weakMaths: NextWinSubject = {
+      ...maths,
+      id: 'subject-math',
+      recentMarks: [55, 58, 52],
+      lastPracticeOn: '2027-05-07',
+    }
+
+    it('opens the Planner with the weak subject when its id is known', () => {
+      const win = recommendNextWin(
+        snapshot({ subjects: [{ ...weakMaths, lastPracticeOn: '2027-05-02' }] }),
+      )
+      expect(win.subjectId).toBe('subject-math')
+      expect(
+        recommendNextWin(snapshot({ subjects: [{ ...maths, recentMarks: [50] }] })).subjectId,
+      ).toBeUndefined()
+    })
+
+    it('asks for weak subject practice after 3 idle days instead of 7 when an exam is close', () => {
+      const examClose = snapshot({
+        subjects: [weakMaths],
+        examDates: [{ kind: 'trial', date: '2027-06-01' }],
+      })
+      expect(recommendNextWin(examClose)).toMatchObject({
+        rule: 'subject_practice',
+        params: { days: 3 },
+      })
+      const twoDays = { ...weakMaths, lastPracticeOn: '2027-05-08' }
+      expect(ruleOf({ ...examClose, subjects: [twoDays] })).not.toBe('subject_practice')
+      expect(ruleOf(snapshot({ subjects: [weakMaths] }))).toBe('next_task')
+    })
+
+    const dropping: NextWinSubject = {
+      ...maths,
+      id: 'subject-math',
+      minutesThisWeek: 20,
+      minutesLastWeek: 90,
+    }
+
+    it('says when practice in a subject has dropped below half of last week', () => {
+      const win = recommendNextWin(snapshot({ now: wednesday, subjects: [dropping, physics] }))
+      expect(win).toEqual({
+        id: 'practice_dropped:MATH',
+        rule: 'practice_dropped',
+        priority: 4,
+        titleKey: 'nextWin.practiceDropped.title',
+        bodyKey: 'nextWin.practiceDropped.body',
+        actionKey: 'nextWin.practiceDropped.action',
+        params: { subject: 'Mathematics', minutes: 20, thisWeek: 20, lastWeek: 90 },
+        route: '/app/planner',
+        subjectId: 'subject-math',
+      })
+    })
+
+    it('waits until Wednesday and ignores small or steady weeks', () => {
+      expect(ruleOf(snapshot({ subjects: [dropping] }))).toBe('next_task')
+      const half = { ...dropping, minutesThisWeek: 45 }
+      const little = { ...dropping, minutesThisWeek: 0, minutesLastWeek: 59 }
+      const unknown = { ...maths, minutesThisWeek: undefined, minutesLastWeek: 90 }
+      for (const subject of [half, little, unknown]) {
+        expect(ruleOf(snapshot({ now: wednesday, subjects: [subject] }))).toBe('next_task')
+      }
+      const sixty = { ...dropping, minutesThisWeek: 0, minutesLastWeek: 60 }
+      expect(ruleOf(snapshot({ now: wednesday, subjects: [sixty] }))).toBe('practice_dropped')
+    })
+
+    it('puts a weak subject before a drop, and picks the biggest drop', () => {
+      const weak = { ...weakMaths, lastPracticeOn: '2027-05-01' }
+      const physicsDrop = { ...physics, minutesThisWeek: 0, minutesLastWeek: 120 }
+      expect(ruleOf(snapshot({ now: wednesday, subjects: [physicsDrop, weak] }))).toBe(
+        'subject_practice',
+      )
+      expect(
+        recommendNextWin(snapshot({ now: wednesday, subjects: [dropping, physicsDrop] })).id,
+      ).toBe('practice_dropped:PHSC')
+    })
+
+    it('comes before goals, the streak and exams', () => {
+      const urgent = snapshot({
+        now: at('2027-05-12T19:00:00'),
+        subjects: [dropping],
+        goals: [{ ...mathsGoal, deadline: '2027-05-15' }],
+        todayTasks: [loNotes],
+        streak: { currentLength: 3, lastActiveOn: '2027-05-11' },
+        examDates: [{ kind: 'trial', date: '2027-05-20' }],
+      })
+      expect(ruleOf(urgent)).toBe('practice_dropped')
+    })
+  })
+
   describe('rule 5: goal deadline close and behind schedule', () => {
     // Set on 13 April with a deadline on 20 May: 27 of 37 days gone, so about 73 percent expected.
     const behindGoal: NextWinGoal = {
@@ -494,6 +585,12 @@ describe('Next Win strings', () => {
       snapshot({ lesson: { season: 'pre', previewOffered: false, previewRead: false } }),
     ),
     practice,
+    recommendNextWin(
+      snapshot({
+        now: at('2027-05-12T10:00:00'),
+        subjects: [{ ...maths, minutesThisWeek: 0, minutesLastWeek: 90 }],
+      }),
+    ),
     recommendNextWin(snapshot({ goals: [{ ...mathsGoal, deadline: '2027-05-15' }] })),
     recommendNextWin(
       snapshot({
@@ -508,7 +605,7 @@ describe('Next Win strings', () => {
   ]
 
   it('covers every rule in the samples', () => {
-    expect(new Set(samples.map((win) => win.rule)).size).toBe(10)
+    expect(new Set(samples.map((win) => win.rule)).size).toBe(11)
   })
 
   it('has every key in English and Afrikaans', () => {
