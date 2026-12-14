@@ -591,13 +591,13 @@ All tables live in the one Supabase Postgres database, in the `public` schema un
 
 **AI and analytics**
 
-| Table              | Key columns                                                                          | Notes                       |
-| ------------------ | ------------------------------------------------------------------------------------ | --------------------------- |
-| `kb_chunks`        | `id`, `content_id`, `content_version`, `language`, `text`, `embedding` (pgvector)    | Only from approved content  |
-| `ai_conversations` | `id`, `learner_id`, `agent` (tutor), `started_at`                                    |                             |
-| `ai_messages`      | `id`, `conversation_id`, `role`, `text`, `source_chunk_ids`, `flagged`, `created_at` | Retention limit (Chapter 7) |
-| `analytics_events` | `id`, `user_id`, `event`, `props` (json, no free text), `created_at`                 | Chapter 10                  |
-| `audit_log`        | `id`, `actor_id`, `action`, `target`, `created_at`                                   | Admin actions               |
+| Table              | Key columns                                                                          | Notes                                                                                                   |
+| ------------------ | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| `kb_chunks`        | `id`, `content_id`, `content_version`, `language`, `text`, `embedding` (pgvector)    | Only from approved content                                                                              |
+| `ai_conversations` | `id`, `learner_id`, `agent` (tutor), `started_at`                                    |                                                                                                         |
+| `ai_messages`      | `id`, `conversation_id`, `role`, `text`, `source_chunk_ids`, `flagged`, `created_at` | Retention limit (Chapter 7)                                                                             |
+| `analytics_events` | `id`, `user_id`, `event`, `props` (json, no free text), `created_at`                 | Chapter 10. Changed 2026-12-14 (Sprint 5): known events and typed properties only, checked by a trigger |
+| `audit_log`        | `id`, `actor_id`, `action`, `target`, `created_at`                                   | Admin actions                                                                                           |
 
 **Later (schema reserved, not built in v1):** `classes`, `class_members`, `licences` (school bulk), `affiliates`, `referrals`, `commissions`.
 
@@ -709,7 +709,7 @@ Not a language model. A pure TypeScript function in `src/domain/` (mirrored in t
 1. No exam date: "Set your exam date" (so the countdown works).
 2. No plan for today: "Plan today's study" (starter plan from onboarding times).
 3. This week's lesson not done and it is Thursday or later: "Read this week's lesson". In pre-season there is no weekly lesson, so this rule offers the MLS 1 preview once and is then skipped.
-4. A subject that needs attention (as defined in 3.9) and no practice in 7 days: "Start a 20-minute [subject] session".
+4. A subject that needs attention (as defined in 3.9) and no practice in 7 days (3 days when an exam is within 30 days): "Start a 20-minute [subject] session". Failing that, a subject whose practice has dropped this week (from Wednesday, less than half the minutes of the same days last week, with at least 60 minutes last week): "Your [subject] practice has dropped this week". Added 2026-12-14 (Sprint 5, v2); both open the Planner with the subject chosen.
 5. A goal deadline within 14 days and progress behind schedule: "Continue [goal]".
 6. Streak at risk (active yesterday, nothing today, after 17:00): "Complete one task to keep your streak".
 7. Exam within 30 days: "View your exam preparation plan".
@@ -861,6 +861,8 @@ Stored in `analytics_events` with the user id, event name, a small set of non-pe
 | `parent_link_created`       | initiated_by                         |
 | `library_download`          | file_id                              |
 | `purchase_completed`        | tier, provider (written server-side) |
+
+Changed 2026-12-14 (Sprint 5): events about real actions (tasks, sessions, goals, streaks, consent, links, purchases, sign-up) are written by the database from the action itself, not by the app. The app sends only events about what was viewed or opened. `consent_requested` also uses channel `invite` when the request came from a parent's invite code.
 
 ### 10.2 Questions the analytics must answer
 
