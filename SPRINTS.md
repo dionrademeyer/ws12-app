@@ -2,7 +2,7 @@
 
 Updated by `ws12-product-lead` after every run. A sprint is DONE only when `ws12-qa` signs off every box.
 
-**Current sprint:** Sprint 5 (next up). Sprint 2 is BLOCKED on Didi, Sprint 3 is IN PROGRESS with one box blocked on Didi, Sprint 4 is DONE (pulled forward)
+**Current sprint:** Sprint 6 (next up; most boxes need Didi first). Sprint 2 is BLOCKED on Didi, Sprint 3 is IN PROGRESS with one box blocked on Didi, Sprints 4 and 5 are DONE
 **Sprint length:** 1 week
 **Status key:** TODO / IN PROGRESS / IN REVIEW / DONE / BLOCKED
 
@@ -35,6 +35,10 @@ Updated by `ws12-product-lead` after every run. A sprint is DONE only when `ws12
 - [ ] A screen for learners to change their study days and times after onboarding (today only onboarding sets them, so the starter plan can only suggest adding sessions by hand)
 - [ ] Goals: should a goal store a unit (percent, hours) so study and personal goals show "10 hours" rather than a plain number?
 - [ ] Deleting a completed session keeps its streak credit (deliberate, so a streak cannot be lost by tidying up). Keep?
+- [ ] Progress: "Overall study progress" counts tasks only (Product Bible 3.9). A learner who plans only with Planner sessions sees "No study planned this week yet." Count sessions too? (one line change)
+- [ ] Progress: learners can add marks but not edit or delete one. Add a small "My marks" list with delete?
+- [ ] Parent weekly update: approve sending (email first, WhatsApp later), the Sunday timing, and a parent opt-out setting. The summary data and text are ready; nothing is sent.
+- [ ] Analytics retention: 24 months proposed (Product Bible Chapter 15, question 16). Nothing is deleted until Didi decides.
 - Full list of open questions: `docs/product-bible.md` Chapter 15
 
 ---
@@ -110,13 +114,15 @@ Built on 2026-11-30 (commits ae13e6b to 1927ba8), proven in PGlite and demo mode
 
 Pulled forward and built on 2026-12-07 (commits c8865be to 2bc82bc). QA signed off every box in round 2. Proven in PGlite and demo mode only; the migration `20261207000100_productivity.sql` is not applied to any project. Contract in `docs/api-contract.md` ("Goals and Planner functions (Sprint 4)").
 
-## Sprint 5 - Intelligence (status: TODO)
+## Sprint 5 - Intelligence (status: DONE)
 
-- [ ] Progress screen: subject bars, study hours, tasks, streaks, weekly and monthly charts from real state
-- [ ] Recommendation engine v2 using goals, activity, weak areas, upcoming exams
-- [ ] Analytics events table and tracking of the events listed in the brief
-- [ ] Parent weekly progress summary (data ready; sending needs Didi's approval)
-- [ ] QA sign-off
+- [x] Progress screen: subject bars, study hours, tasks, streaks, weekly and monthly charts from real state
+- [x] Recommendation engine v2 using goals, activity, weak areas, upcoming exams
+- [x] Analytics events table and tracking of the events listed in the brief
+- [x] Parent weekly progress summary (data ready; sending needs Didi's approval)
+- [x] QA sign-off
+
+Built on 2026-12-14 (commits f11562f to 1f873ca). QA signed off every box in round 2. New migration `20261214000100_intelligence.sql` (no earlier migration edited), proven in PGlite only; the coordinator applies it to "ws12-app" after this sign-off. Contract in `docs/api-contract.md` ("Intelligence functions (Sprint 5)"). "Weak areas" use the Product Bible 3.9 definition (10 points below target, proposed). Events for the Tutor, lessons, strategies and self-assessments are defined and checked by the database, and are wired when those screens exist.
 
 ## Sprint 6 - AI Tutor (status: TODO)
 
@@ -142,6 +148,15 @@ Pulled forward and built on 2026-12-07 (commits c8865be to 2bc82bc). QA signed o
 ## Run log
 
 Newest first. One entry per run: date, sprint, what was done, what QA found, what is blocked.
+
+### 2026-12-14 - Sprint 5 (DONE), Sprint 2 (BLOCKED), Sprint 3 (IN PROGRESS)
+
+- Didi chose the Supabase project "ws12-app"; the coordinator applies the migrations. Earlier migrations are treated as frozen, so all Sprint 5 database work is in the new `20261214000100_intelligence.sql`. Nothing was connected to or applied remotely in this run.
+- The product lead could not start subagents in this runtime (no agent tool), so it built the work itself and ran QA as a separate review pass against the `ws12-qa` checklist, as in earlier runs.
+- Built: `my_progress()` with week, month, streak, subject marks and activity per subject; server checks on `subject_marks`; analytics events limited to the Product Bible 10.1 list with typed properties, app events capped at 500 a day, real actions recorded by database triggers, nothing about a minor before consent; `admin_event_counts()` hiding groups under 5; `parent_weekly_summary()` with summary fields only and starter activities as i18n keys; Progress screen (this week, the subject that needs attention, subject bars with "Add a mark", study time, streaks, lazy loaded weekly and monthly charts with screen reader summaries, goals, Lesson Journey, self-assessments); Your Next Win v2 (goals and marks now passed in, weak subject after 3 idle days when an exam is within 30 days, new "practice dropped this week" rule, action opens the Planner on the subject); the parent update text in English and Afrikaans; Next Win, tip, onboarding, library and session start events.
+- QA round 1: PASS on the Progress screen layout and the parent summary; FAIL on 4 findings: analytics code properties accepted any lower case word (a first name could be stored), an old mark could not be corrected, `study_session_started` was not recorded, and a saved mark was reported as not saved if the reload failed. All fixed (1f873ca). Round 2: PASS on all five boxes. 840 tests pass (59 files); format, copy, lint, type check and build pass; Progress and Dashboard checked at 360, 768, 1024 and 1440 px in English and Afrikaans with Playwright (no overflow, no console errors).
+- Non-blocking notes for later: the stats and chart blocks have no action button of their own (Product Bible 3.9 asks for one per block); no way to edit or delete a mark yet; the Dashboard now makes two more requests (progress and goals), to check on slow 3G in Sprint 7; the "shown once" memory for events is per tab, not per account; new Afrikaans strings need the first-language review.
+- Blocked: Sprint 2 live sign-in, library and payments (Google OAuth client, sandbox keys, tier contents); Sprint 3 weekly unlock (unlock rule). Sprint 6 is next but needs the AI provider, budget and Tutor limit, the manuscript and Didi-approved lessons first, so it was not started.
 
 ### 2026-12-07 - Sprint 4 (DONE, pulled forward), Sprint 2 (BLOCKED), Sprint 3 (IN PROGRESS)
 
