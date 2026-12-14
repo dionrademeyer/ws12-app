@@ -846,14 +846,15 @@ describe('content, reference and server-written tables', () => {
 
   it('lets a consenting learner record an analytics event about themselves', async () => {
     await asUser(db, learner, (tx) =>
-      tx.query(`insert into public.analytics_events (user_id, event) values ($1, 'app_opened')`, [
-        learner,
-      ]),
+      tx.query(
+        `insert into public.analytics_events (user_id, event) values ($1, 'ai_tutor_opened')`,
+        [learner],
+      ),
     )
     await expect(
       asUser(db, learner, (tx) =>
         tx.query(
-          `insert into public.analytics_events (user_id, event) values (null, 'app_opened')`,
+          `insert into public.analytics_events (user_id, event) values (null, 'ai_tutor_opened')`,
         ),
       ),
     ).rejects.toThrow(/row-level security/)
@@ -1341,6 +1342,12 @@ describe('client privileges', () => {
   const expectedFunctionGrants = [
     'accept_link(uuid)',
     'accept_session_proposal(uuid)',
+    'activity_subject(text,uuid)',
+    'admin_event_counts(date,date)',
+    'analytics_client_daily_limit()',
+    'analytics_client_events()',
+    'analytics_event_props()',
+    'analytics_recent_count()',
     'app_now()',
     'can_read_content_body(uuid)',
     'checkout_product(text)',
@@ -1364,8 +1371,10 @@ describe('client privileges', () => {
     'my_account_state()',
     'my_family()',
     'my_library()',
+    'my_progress()',
     'my_study_sessions(date,date)',
     'parent_learner_summary(uuid)',
+    'parent_weekly_summary(uuid,date)',
     'redeem_invite(text)',
     'reject_session_proposal(uuid)',
     'remove_link(uuid)',
