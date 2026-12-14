@@ -21,7 +21,8 @@ create index subject_marks_recent_idx
   on public.subject_marks (learner_id, subject_id, recorded_on desc, created_at desc);
 
 -- A mark belongs to one of the learner's subjects and to a South African day from two years ago
--- up to today. The table checks keep the mark between 0 and 100 and the kind to the four kinds.
+-- up to today (checked when the mark is added or its day changes, so an old mark can still be
+-- corrected). The table checks keep the mark between 0 and 100 and the kind to the four kinds.
 create function public.guard_subject_mark()
 returns trigger
 language plpgsql
@@ -32,8 +33,10 @@ declare
   v_today date := public.sa_today();
 begin
   if new.recorded_on is null
-    or new.recorded_on > v_today
-    or new.recorded_on < v_today - 730
+    or (
+      (tg_op = 'INSERT' or new.recorded_on is distinct from old.recorded_on)
+      and (new.recorded_on > v_today or new.recorded_on < v_today - 730)
+    )
   then
     raise exception 'invalid_input' using errcode = '23514';
   end if;
@@ -273,8 +276,9 @@ $$;
 -- ---------------------------------------------------------------------------
 
 -- The events WS12 records and the only properties each may carry. Types: bool, int (a whole
--- number 0 to 100000), uuid, and code (a short lower case code such as "google"). Nothing else
--- is accepted, so no free text, names, emails or messages can reach the table.
+-- number 0 to 100000), uuid, or a list of the only codes allowed. Nothing else is accepted, so
+-- no free text, names, emails or messages can reach the table. rule_code lists the Your Next Win
+-- rules (nextWinRules in src/domain/nextWin.ts).
 create function public.analytics_event_props()
 returns jsonb
 language sql
@@ -282,17 +286,17 @@ immutable
 set search_path = ''
 as $$
   select '{
-    "user_registered": {"method": "code", "is_adult": "bool"},
-    "consent_requested": {"channel": "code"},
+    "user_registered": {"method": ["google", "email", "other"], "is_adult": "bool"},
+    "consent_requested": {"channel": ["email", "sms", "invite"]},
     "consent_given": {},
     "onboarding_step_completed": {"step": "int"},
     "onboarding_completed": {},
-    "task_created": {"source": "code"},
+    "task_created": {"source": ["learner", "lesson"]},
     "task_completed": {"subject_id": "uuid"},
     "study_session_started": {"subject_id": "uuid"},
     "study_session_completed": {"subject_id": "uuid", "minutes": "int"},
-    "goal_created": {"type": "code"},
-    "goal_completed": {"type": "code"},
+    "goal_created": {"type": ["academic", "subject", "study", "exam", "personal"]},
+    "goal_completed": {"type": ["academic", "subject", "study", "exam", "personal"]},
     "lesson_opened": {"mls_number": "int"},
     "lesson_completed": {"mls_number": "int"},
     "assessment_started": {"questionnaire_id": "uuid"},
@@ -302,11 +306,11 @@ as $$
     "strategy_viewed": {"content_id": "uuid"},
     "tip_viewed": {"tip_id": "uuid"},
     "streak_extended": {"length": "int"},
-    "next_win_shown": {"rule_code": "code"},
-    "next_win_acted": {"rule_code": "code"},
-    "parent_link_created": {"initiated_by": "code"},
+    "next_win_shown": {"rule_code": ["set_exam_date", "plan_today", "read_lesson", "read_preview", "subject_practice", "practice_dropped", "goal_behind", "keep_streak", "exam_soon", "next_task", "day_done"]},
+    "next_win_acted": {"rule_code": ["set_exam_date", "plan_today", "read_lesson", "read_preview", "subject_practice", "practice_dropped", "goal_behind", "keep_streak", "exam_soon", "next_task", "day_done"]},
+    "parent_link_created": {"initiated_by": ["learner", "parent"]},
     "library_download": {"file_id": "uuid"},
-    "purchase_completed": {"tier": "code", "provider": "code"}
+    "purchase_completed": {"tier": ["free", "r99", "r199", "r349"], "provider": ["payfast", "stripe"]}
   }'::jsonb;
 $$;
 
@@ -387,15 +391,17 @@ begin
   end if;
 
   for v_key, v_value in select p.key, p.value from jsonb_each(new.props) as p loop
-    v_ok := case v_spec ->> v_key
-      when 'bool' then jsonb_typeof(v_value) = 'boolean'
-      when 'int' then jsonb_typeof(v_value) = 'number' and v_value::text ~ '^[0-9]{1,6}$'
-        and v_value::text::integer <= 100000
-      when 'uuid' then jsonb_typeof(v_value) = 'string'
-        and (v_value #>> '{}') ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-      when 'code' then jsonb_typeof(v_value) = 'string'
-        and (v_value #>> '{}') ~ '^[a-z][a-z0-9_]{0,39}$'
-      else false
+    v_ok := case
+      when jsonb_typeof(v_spec -> v_key) = 'array' then jsonb_typeof(v_value) = 'string'
+        and (v_spec -> v_key) ? (v_value #>> '{}')
+      else case v_spec ->> v_key
+        when 'bool' then jsonb_typeof(v_value) = 'boolean'
+        when 'int' then jsonb_typeof(v_value) = 'number' and v_value::text ~ '^[0-9]{1,6}$'
+          and v_value::text::integer <= 100000
+        when 'uuid' then jsonb_typeof(v_value) = 'string'
+          and (v_value #>> '{}') ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+        else false
+      end
     end;
     if not v_ok then
       raise exception 'invalid_input' using errcode = '23514';

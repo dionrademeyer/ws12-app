@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { AppError, errorCodeOf } from '../../data/errors'
+import { useTrack } from '../../data/useTrack'
 import type { StudySession, StudySessionChanges } from '../../data/productivity'
 import { useLearnerProfile } from '../../data/useLearnerProfile'
 import { isProposal, nextSession, occupiesTime } from '../../domain/planner'
@@ -59,6 +60,7 @@ function focusById(id: string) {
 
 export function PlannerScreen() {
   const { t } = useI18n()
+  const track = useTrack()
   const [params, setParams] = useSearchParams()
   const profile = useLearnerProfile()
   const now = new Date()
@@ -289,6 +291,10 @@ export function PlannerScreen() {
   )
 
   function startNext(session: StudySession) {
+    track({
+      name: 'study_session_started',
+      props: session.subjectId ? { subject_id: session.subjectId } : {},
+    })
     const day = saDay(session.startsAt)
     if (day === today) setTab('today')
     else {

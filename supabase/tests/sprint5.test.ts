@@ -14,6 +14,7 @@ import {
   createUser,
   type Tx,
 } from './harness.ts'
+import { nextWinRules } from '../../src/domain/nextWin.ts'
 
 let db: PGlite
 const subjectIds: Record<string, string> = {}
@@ -359,6 +360,26 @@ describe('subject marks', () => {
     await expect(addMark(learner, { kind: 'guess' })).rejects.toThrow(/check constraint/)
   })
 
+  it('lets an old mark be corrected without moving its day', async () => {
+    const learner = await newLearner('marks.old')
+    await addMark(learner, { mark: 40, on: day(-700) })
+    await asLearnerAt(learner, noon(60), (tx) =>
+      tx.query(
+        `update public.subject_marks set mark = 45, kind = 'assignment' where learner_id = $1`,
+        [learner],
+      ),
+    )
+    await expectCode(
+      asLearnerAt(learner, noon(60), (tx) =>
+        tx.query(`update public.subject_marks set recorded_on = $2 where learner_id = $1`, [
+          learner,
+          day(-701),
+        ]),
+      ),
+      'invalid_input',
+    )
+  })
+
   it('does not let a learner add a mark for someone else or before consent', async () => {
     const learner = await newLearner('marks.owner')
     const other = await newLearner('marks.other')
@@ -417,6 +438,7 @@ describe('analytics events from the app', () => {
       ['app_opened', {}],
       ['next_win_shown', { rule_code: 'subject_practice', name: 'thabo' }],
       ['next_win_shown', { rule_code: 'Thabo Mokoena' }],
+      ['next_win_shown', { rule_code: 'thabo' }],
       ['next_win_shown', { rule_code: 'thabo@example.test' }],
       ['next_win_shown', { rule_code: 7 }],
       ['tip_viewed', { tip_id: 'not-a-uuid' }],
@@ -430,6 +452,14 @@ describe('analytics events from the app', () => {
       await expectCode(track(learner, event, props), 'invalid_input')
     }
     expect(await eventsOf(learner)).toEqual([])
+  })
+
+  it('accepts every Your Next Win rule code the app can send', async () => {
+    const learner = await newLearner('events.rules')
+    for (const rule of nextWinRules) {
+      await track(learner, 'next_win_acted', { rule_code: rule })
+    }
+    expect(await eventsOf(learner)).toHaveLength(nextWinRules.length)
   })
 
   it('leaves events about real actions to the database', async () => {

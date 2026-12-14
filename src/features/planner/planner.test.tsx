@@ -45,8 +45,12 @@ describe('Planner screen', () => {
   })
 
   it('"Start the next session" focuses that session so it can be ticked off', async () => {
-    const { user } = setup()
+    const { user, repository } = setup()
     await user.click(await screen.findByRole('button', { name: 'Start the next session' }))
+    expect(repository.trackEvent).toHaveBeenCalledWith({
+      name: 'study_session_started',
+      props: { subject_id: 'demo-subject-math' },
+    })
     await waitFor(() =>
       expect(screen.getByRole('checkbox', { name: /questions 4 to 6/ })).toHaveFocus(),
     )

@@ -69,9 +69,15 @@ export function ProgressScreen() {
     if (!repository) return
     setMessage(null)
     await repository.addSubjectMark(input)
-    progress.setData(await repository.getProgress())
+    // The mark is saved now; if the fresh numbers fail to load, the screen shows its own retry
+    // rather than telling the learner the mark was not saved.
     setMessage(t('progress.mark.saved'))
     closeForm()
+    try {
+      progress.setData(await repository.getProgress())
+    } catch {
+      progress.retry()
+    }
   }
 
   function openForm(subjectId: string | null) {

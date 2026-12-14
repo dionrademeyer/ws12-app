@@ -142,6 +142,25 @@ describe('Progress screen', () => {
     expect(screen.queryByRole('form', { name: 'Add a mark' })).not.toBeInTheDocument()
   })
 
+  it('says a saved mark is saved even when the fresh numbers fail to load', async () => {
+    let calls = 0
+    const demo = createDemoRepository()
+    const { user } = setup({
+      getProgress: async () => {
+        calls += 1
+        if (calls > 1) throw new AppError('network')
+        return demo.getProgress()
+      },
+    })
+    await user.click(
+      await screen.findByRole('button', { name: 'Add a mark for English Home Language' }),
+    )
+    await user.type(screen.getByLabelText('Mark (%)'), '70')
+    await user.click(screen.getByRole('button', { name: 'Save mark' }))
+    expect(await screen.findByText('Mark saved.')).toBeInTheDocument()
+    expect(await screen.findByText("We couldn't load your progress.")).toBeInTheDocument()
+  })
+
   it('shows a retry when progress cannot load', async () => {
     let fail = true
     const { user } = setup({
