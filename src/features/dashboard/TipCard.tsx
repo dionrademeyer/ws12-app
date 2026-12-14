@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useSession } from '../../auth/useSession'
 import { useRepositoryQuery } from '../../data/useRepositoryQuery'
+import { useTrackOnce } from '../../data/useTrack'
 import { useI18n } from '../../i18n/useI18n'
 import { Icon } from '../../ui/Icon'
 import { InlineError, SkeletonLines } from '../../ui/LoadStates'
@@ -12,6 +13,11 @@ export function TipCard() {
   const { mode } = useSession()
   const tip = useRepositoryQuery((repository) => repository.getTipOfTheDay(language))
   const { state } = tip
+  const shown = state.status === 'ready' ? state.data : null
+  useTrackOnce(
+    shown ? { name: 'tip_viewed', props: { tip_id: shown.id } } : null,
+    shown ? `tip:${shown.id}` : null,
+  )
 
   return (
     <section

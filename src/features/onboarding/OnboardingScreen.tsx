@@ -11,6 +11,7 @@ import {
 import { errorCodeOf, type ErrorCode } from '../../data/errors'
 import type { AccountState, SubjectOption } from '../../data/learner'
 import { useRepositoryQuery } from '../../data/useRepositoryQuery'
+import { useTrack } from '../../data/useTrack'
 import type { Language } from '../../domain/language'
 import {
   emptyAnswers,
@@ -78,6 +79,7 @@ function OnboardingSteps({
 }) {
   const { t, language } = useI18n()
   const { repository } = useSession()
+  const track = useTrack()
   const accountKey = useAccountKey()
   const navigate = useNavigate()
   const [draft, setDraft] = useState<OnboardingDraft>(
@@ -122,6 +124,10 @@ function OnboardingSteps({
     const found = stepProblems(step, answers)
     setProblems(found)
     if (found.length > 0) return
+    // Only once a parent has said yes for a minor; the database refuses it before that anyway.
+    if (canSaveLearnerData(account)) {
+      track({ name: 'onboarding_step_completed', props: { step } })
+    }
     if (step < onboardingStepCount) goTo(step + 1)
     else void finish()
   }
@@ -150,6 +156,7 @@ function OnboardingSteps({
     try {
       await repository.saveOnboarding(finalAnswers(form))
       clearOnboardingDraft(accountKey)
+      track({ name: 'onboarding_completed' })
       navigate(dashboardWelcomePath, { replace: true })
     } catch (cause) {
       const code = errorCodeOf(cause)

@@ -30,6 +30,9 @@ export function DashboardScreen() {
         ? localClock(new Date()).today
         : null
   const tasks = useTodayTasks(today)
+  // Your Next Win v2 also reads marks, activity per subject and goals.
+  const progress = useRepositoryQuery((repository) => repository.getProgress())
+  const goals = useRepositoryQuery((repository) => repository.listGoals())
   const [message, setMessage] = useState<PlanMessage | null>(null)
   const [adding, setAdding] = useState(false)
   const [milestone, setMilestone] = useState<number | null>(null)
@@ -161,6 +164,8 @@ export function DashboardScreen() {
           summary={summary.state}
           tasks={tasks.state}
           subjects={subjects}
+          progress={progress.state}
+          goals={goals.state}
           onRetry={retryNextWin}
           onPlanToday={planToday}
           onOpenPlan={focusPlan}

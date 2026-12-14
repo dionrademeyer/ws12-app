@@ -4,6 +4,7 @@ import { useSession } from '../../auth/useSession'
 import { AppError, errorCodeOf, type ErrorCode } from '../../data/errors'
 import type { LibraryItem, Tier } from '../../data/learner'
 import { useRepositoryQuery } from '../../data/useRepositoryQuery'
+import { useTrack } from '../../data/useTrack'
 import type { MessageKey } from '../../i18n/messages'
 import { useI18n } from '../../i18n/useI18n'
 import { Button } from '../../ui/Button'
@@ -42,6 +43,7 @@ export function LibraryScreen() {
 function Library({ items }: { items: LibraryItem[] }) {
   const { t } = useI18n()
   const { repository } = useSession()
+  const track = useTrack()
   const [busyId, setBusyId] = useState<string | null>(null)
   const [failure, setFailure] = useState<DownloadFailure | null>(null)
   const [upgradeNote, setUpgradeNote] = useState(false)
@@ -61,6 +63,7 @@ function Library({ items }: { items: LibraryItem[] }) {
       // Each try asks for a fresh signed link, so an expired link renews itself on Retry.
       const link = await repository.getDownloadLink(item.fileId)
       startDownload(link.url)
+      track({ name: 'library_download', props: { file_id: item.fileId } })
     } catch (cause) {
       setFailure({
         fileId: item.fileId,

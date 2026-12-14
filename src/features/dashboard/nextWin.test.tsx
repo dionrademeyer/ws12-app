@@ -3,11 +3,14 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppError } from '../../data/errors'
 import { mockRepository, renderWithBackend } from '../../test/fakeBackend'
+import type { ProgressSummary } from '../../data/progress'
+import { resetTrackedOnce } from '../../data/useTrack'
 import { buildNextWinSnapshot } from './nextWinSnapshot'
 import { summary, task } from './testData'
 
 // Monday 30 November 2026, 10:00 in South Africa. Only Date is faked, so timers still run.
 beforeEach(() => {
+  resetTrackedOnce()
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2026-11-30T08:00:00Z'))
 })
@@ -28,7 +31,10 @@ function setup(overrides: Parameters<typeof mockRepository>[0] = {}) {
     listTasks: async () => [task()],
     ...overrides,
   })
-  return { user: userEvent.setup(), ...renderWithBackend('/app/dashboard', { repository }) }
+  return {
+    user: userEvent.setup(),
+    ...renderWithBackend('/app/dashboard', { repository }),
+  }
 }
 
 describe('your next win', () => {
@@ -94,13 +100,40 @@ describe('your next win', () => {
     expect(await within(card).findByText("Today's plan is done")).toBeInTheDocument()
   })
 
-  it('shows the exam plan when an exam is within 30 days', async () => {
+  it('shows the exam plan when an exam is within 30 days and still works without progress', async () => {
     setup({
+      getDashboardSummary: async () =>
+        summary({ nextExam: { kind: 'trial', on: '2026-12-10', days: 10 } }),
+      getProgress: async () => {
+        throw new AppError('network')
+      },
+    })
+    const card = await findNextWin()
+    expect(await within(card).findByText('Your trial exams start in 10 days.')).toBeInTheDocument()
+  })
+
+  it('puts a weak subject first when an exam is close and opens the Planner with it', async () => {
+    const { user, repository } = setup({
       getDashboardSummary: async () =>
         summary({ nextExam: { kind: 'trial', on: '2026-12-10', days: 10 } }),
     })
     const card = await findNextWin()
-    expect(await within(card).findByText('Your trial exams start in 10 days.')).toBeInTheDocument()
+    expect(
+      await within(card).findByText('Start a 20-minute Physical Sciences session'),
+    ).toBeInTheDocument()
+    const link = within(card).getByRole('link', { name: 'Start the session' })
+    expect(link).toHaveAttribute('href', '/app/planner?subject=demo-subject-phsc')
+    await vi.waitFor(() =>
+      expect(repository.trackEvent).toHaveBeenCalledWith({
+        name: 'next_win_shown',
+        props: { rule_code: 'subject_practice' },
+      }),
+    )
+    await user.click(link)
+    expect(repository.trackEvent).toHaveBeenCalledWith({
+      name: 'next_win_acted',
+      props: { rule_code: 'subject_practice' },
+    })
   })
 
   it('shows a retry when the data behind it fails', async () => {
@@ -132,6 +165,8 @@ describe('next win snapshot', () => {
       tasks: [task({ subjectId: 'math' }), task({ id: 'task-2', subjectId: null, title: 'Plan' })],
       subjects,
       language: 'af',
+      progress: null,
+      goals: null,
       taskLabel: (subject, title) => `${subject}: ${title}`,
     })
     expect(snapshot.examDates).toEqual([{ kind: 'final', date: '2027-10-25' }])
@@ -143,6 +178,7 @@ describe('next win snapshot', () => {
     expect(snapshot.goals).toEqual([])
     expect(snapshot.subjects).toEqual([
       {
+        id: 'math',
         code: 'MATH',
         name: 'Wiskunde',
         targetMark: 70,
@@ -152,5 +188,85 @@ describe('next win snapshot', () => {
       },
     ])
     expect(snapshot.streak).toEqual({ currentLength: 4, lastActiveOn: '2026-11-29' })
+  })
+
+  it('adds marks, activity per subject and goals behind schedule for Next Win v2', () => {
+    const snapshot = buildNextWinSnapshot({
+      now: new Date('2027-03-10T08:00:00Z'),
+      summary: summary(),
+      tasks: [],
+      subjects,
+      language: 'en',
+      progress: {
+        subjects: [
+          {
+            subjectId: 'math',
+            targetMark: 70,
+            currentMark: 50,
+            recentMarks: [55, 58],
+            markCount: 2,
+            lastPracticeOn: '2027-03-01',
+            minutesThisWeek: 20,
+            minutesLastWeek: 90,
+          },
+        ],
+      } as ProgressSummary,
+      goals: [
+        {
+          id: 'goal-1',
+          type: 'study',
+          subjectId: null,
+          title: 'Ten sessions',
+          currentValue: 2,
+          targetValue: 10,
+          deadline: '2027-03-20',
+          status: 'active',
+          createdOn: '2027-02-20',
+        },
+        {
+          id: 'goal-2',
+          type: 'study',
+          subjectId: null,
+          title: 'No deadline',
+          currentValue: 2,
+          targetValue: 10,
+          deadline: null,
+          status: 'active',
+          createdOn: '2027-02-20',
+        },
+        {
+          id: 'goal-3',
+          type: 'study',
+          subjectId: null,
+          title: 'Done',
+          currentValue: 10,
+          targetValue: 10,
+          deadline: '2027-03-20',
+          status: 'completed',
+          createdOn: '2027-02-20',
+        },
+      ],
+      taskLabel: (subject, title) => `${subject}: ${title}`,
+    })
+    expect(snapshot.subjects[0]).toEqual({
+      id: 'math',
+      code: 'MATH',
+      name: 'Mathematics',
+      targetMark: 70,
+      currentMark: 50,
+      recentMarks: [55, 58],
+      lastPracticeOn: '2027-03-01',
+      minutesThisWeek: 20,
+      minutesLastWeek: 90,
+    })
+    expect(snapshot.goals).toEqual([
+      {
+        id: 'goal-1',
+        title: 'Ten sessions',
+        createdOn: '2027-02-20',
+        deadline: '2027-03-20',
+        progressPercent: 20,
+      },
+    ])
   })
 })
