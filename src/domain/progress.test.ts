@@ -5,6 +5,7 @@ import {
   hoursAndMinutes,
   overallProgress,
   subjectStanding,
+  validateMarkDraft,
   weakestSubject,
   type SubjectMarks,
 } from './progress'
@@ -127,5 +128,33 @@ describe('charts', () => {
     expect(hoursAndMinutes(135)).toEqual({ hours: 2, minutes: 15 })
     expect(hoursAndMinutes(45)).toEqual({ hours: 0, minutes: 45 })
     expect(hoursAndMinutes(-5)).toEqual({ hours: 0, minutes: 0 })
+  })
+})
+
+describe('validateMarkDraft', () => {
+  const today = '2027-03-10'
+  const ok = { subjectId: 'math', mark: '64', recordedOn: today }
+
+  it('accepts a mark like the server does', () => {
+    expect(validateMarkDraft(ok, today, ['math'])).toEqual({ mark: 64, errors: [] })
+    expect(validateMarkDraft({ ...ok, mark: '72,5' }, today, ['math']).mark).toBe(72.5)
+    expect(
+      validateMarkDraft({ ...ok, mark: '0', recordedOn: '2025-03-11' }, today, ['math']),
+    ).toEqual({ mark: 0, errors: [] })
+  })
+
+  it('names every field that is wrong', () => {
+    expect(
+      validateMarkDraft({ subjectId: '', mark: '', recordedOn: '' }, today, ['math']).errors,
+    ).toEqual(['subjectId', 'mark', 'recordedOn'])
+    for (const mark of ['101', '-1', 'abc', '50.123', '1e2']) {
+      expect(validateMarkDraft({ ...ok, mark }, today, ['math']).errors, mark).toEqual(['mark'])
+    }
+    for (const recordedOn of ['2027-03-11', '2025-03-09', '2027-02-30']) {
+      expect(validateMarkDraft({ ...ok, recordedOn }, today, ['math']).errors).toEqual([
+        'recordedOn',
+      ])
+    }
+    expect(validateMarkDraft(ok, today, ['phsc']).errors).toEqual(['subjectId'])
   })
 })

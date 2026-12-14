@@ -2,7 +2,7 @@
 // overall study progress for the week, the weakest subject behind the screen's next action, and
 // the numbers the charts and their screen reader summaries show.
 
-import { subjectPercentage } from './nextWin'
+import { daysBetween, subjectPercentage } from './nextWin'
 import { nextWinConfig, type NextWinConfig } from './nextWinConfig'
 import { isDay } from './saTime'
 
@@ -118,4 +118,36 @@ export function chartSummary(days: ChartDay[]): ChartSummary {
 export function barHeight(minutes: number, scaleMax: number): number {
   if (minutes <= 0 || scaleMax <= 0) return 0
   return Math.max(4, Math.min(100, Math.round((minutes / scaleMax) * 100)))
+}
+
+export type MarkField = 'subjectId' | 'mark' | 'recordedOn'
+
+export const markErrorKeys = {
+  subjectId: 'progress.mark.error.subject',
+  mark: 'progress.mark.error.mark',
+  recordedOn: 'progress.mark.error.date',
+} as const
+
+export interface MarkDraft {
+  subjectId: string
+  // As typed; a comma works as the decimal mark too.
+  mark: string
+  recordedOn: string
+}
+
+// The same rules as the server: one of the learner's subjects, a mark from 0 to 100 with at
+// most two decimals, and a South African day from two years ago up to today.
+export function validateMarkDraft(
+  draft: MarkDraft,
+  today: string,
+  subjectIds: string[],
+): { mark: number | null; errors: MarkField[] } {
+  const errors: MarkField[] = []
+  if (!subjectIds.includes(draft.subjectId)) errors.push('subjectId')
+  const text = draft.mark.trim().replace(',', '.')
+  const mark = /^\d{1,3}(\.\d{1,2})?$/.test(text) ? Number(text) : null
+  if (mark === null || mark > 100) errors.push('mark')
+  const age = isDay(draft.recordedOn) ? daysBetween(draft.recordedOn, today) : null
+  if (age === null || age < 0 || age > 730) errors.push('recordedOn')
+  return { mark: mark !== null && mark <= 100 ? mark : null, errors }
 }
