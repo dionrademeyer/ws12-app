@@ -1,5 +1,6 @@
 import type { AppNotification, StudyTask } from '../data/dashboard'
 import type { StudyPreferences, StudySession } from '../data/productivity'
+import type { MarkKind } from '../data/progress'
 import type { Goal } from '../domain/goals'
 import type {
   AccountState,
@@ -247,6 +248,7 @@ export function demoGoals(today: string): Goal[] {
       targetValue: 70,
       deadline: addDays(today, 45),
       status: 'active',
+      createdOn: addDays(today, -40),
     },
     {
       id: 'demo-goal-2',
@@ -257,6 +259,7 @@ export function demoGoals(today: string): Goal[] {
       targetValue: 65,
       deadline: addDays(today, 20),
       status: 'active',
+      createdOn: addDays(today, -30),
     },
     {
       id: 'demo-goal-3',
@@ -267,6 +270,7 @@ export function demoGoals(today: string): Goal[] {
       targetValue: 12,
       deadline: addDays(today, 24),
       status: 'active',
+      createdOn: addDays(today, -6),
     },
     {
       id: 'demo-goal-4',
@@ -277,6 +281,7 @@ export function demoGoals(today: string): Goal[] {
       targetValue: null,
       deadline: null,
       status: 'active',
+      createdOn: addDays(today, -60),
     },
   ]
 }
@@ -336,5 +341,35 @@ export function demoSessions(today: string): StudySession[] {
       status: 'proposed',
       source: 'template',
     }),
+  ]
+}
+
+// Progress sample marks (Sprint 5): marks Thabo typed in himself, newest first. Physical
+// Sciences sits more than 10 points below its target of 65, so it shows "needs attention".
+// English has no marks yet, so its bar asks for one.
+
+export interface DemoMark {
+  id: string
+  subjectId: string
+  mark: number
+  kind: MarkKind
+  recordedOn: string
+}
+
+export function demoMarks(today: string): DemoMark[] {
+  const mark = (id: string, code: string, value: number, kind: MarkKind, daysAgo: number) => ({
+    id,
+    subjectId: subjectId(code),
+    mark: value,
+    kind,
+    recordedOn: addDays(today, -daysAgo),
+  })
+  return [
+    mark('demo-mark-1', 'MATH', 68, 'test', 6),
+    mark('demo-mark-2', 'PHSC', 52, 'test', 9),
+    mark('demo-mark-3', 'MATH', 61, 'assignment', 20),
+    mark('demo-mark-4', 'PHSC', 54, 'practice', 25),
+    mark('demo-mark-5', 'MATH', 59, 'test', 34),
+    mark('demo-mark-6', 'MATH', 55, 'test', 60),
   ]
 }

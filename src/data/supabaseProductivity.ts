@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { goalTypes, type Goal, type GoalStatus, type GoalType } from '../domain/goals'
 import { studyBands, type StudyBand } from '../domain/onboarding'
 import type { SessionSource, SessionStatus } from '../domain/planner'
+import { saDay } from '../domain/saTime'
 import type { SessionUser } from './auth'
 import { AppError } from './errors'
 import type {
@@ -24,6 +25,7 @@ interface GoalRow {
   target_value: number | string | null
   deadline: string | null
   status: GoalStatus
+  created_at?: string | null
 }
 
 interface SessionRow {
@@ -55,7 +57,8 @@ interface PreferencesRow {
   study_times: string[] | null
 }
 
-const goalColumns = 'id, type, subject_id, title, current_value, target_value, deadline, status'
+const goalColumns =
+  'id, type, subject_id, title, current_value, target_value, deadline, status, created_at'
 const sessionColumns =
   'id, subject_id, activity, starts_at, duration_minutes, notes, status, source, completed_at'
 
@@ -76,6 +79,7 @@ function toGoal(row: GoalRow): Goal {
     targetValue: toNumber(row.target_value),
     deadline: row.deadline,
     status: row.status,
+    ...(row.created_at ? { createdOn: saDay(row.created_at) } : {}),
   }
 }
 

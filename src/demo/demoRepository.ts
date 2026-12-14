@@ -3,6 +3,7 @@ import { AppError } from '../data/errors'
 import type { LearnerProfile, LearnerRepository } from '../data/learner'
 import { daysBetween, localClock } from '../domain/nextWin'
 import { createDemoProductivity } from './demoProductivity'
+import { createDemoProgress } from './demoProgress'
 import { createDemoStreak } from './demoStreak'
 import {
   demoAccountState,
@@ -56,6 +57,14 @@ export function createDemoRepository(now: () => Date = () => new Date()): Learne
     upcoming(demoLearner, openedOn).find((exam) => exam.kind === 'trial')?.days ?? null,
   )
   let taskCount = tasks.length
+  const productivity = createDemoProductivity(now, streak, () => profile)
+  const progress = createDemoProgress({
+    now,
+    streak,
+    profile: () => profile,
+    tasks: () => tasks,
+    productivity,
+  })
 
   const today = () => localClock(now()).today
 
@@ -88,7 +97,8 @@ export function createDemoRepository(now: () => Date = () => new Date()): Learne
 
   return {
     isDemo: true,
-    ...createDemoProductivity(now, streak, () => profile),
+    ...productivity,
+    ...progress,
 
     getAccountState: async () => structuredClone(demoAccountState),
     declareAge: async () => undefined,

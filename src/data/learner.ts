@@ -2,6 +2,7 @@ import type { Language } from '../domain/language'
 import type { OnboardingAnswers } from '../domain/onboarding'
 import type { DashboardRepository, NotificationRepository } from './dashboard'
 import type { GoalRepository, PlannerRepository } from './productivity'
+import type { AnalyticsRepository, ParentSummaryRepository, ProgressRepository } from './progress'
 
 export interface SubjectOption {
   id: string
@@ -160,6 +161,9 @@ export interface LearnerRepository
     DashboardRepository,
     NotificationRepository,
     GoalRepository,
-    PlannerRepository {
+    PlannerRepository,
+    ProgressRepository,
+    AnalyticsRepository,
+    ParentSummaryRepository {
   isDemo: boolean
 }

@@ -27,6 +27,9 @@ export interface Goal {
   // YYYY-MM-DD, or null when the goal has no deadline.
   deadline: string | null
   status: GoalStatus
+  // The South African day the goal was set, YYYY-MM-DD, used by Your Next Win to see whether
+  // the goal is behind schedule. Missing on goals that have not been saved yet.
+  createdOn?: string
 }
 
 export interface GoalProgress {
