@@ -176,6 +176,10 @@ export function TutorScreen() {
             </div>
           )}
           {limitReached && <Notice>{t('tutor.limitReached')}</Notice>}
+          {/* Always mounted, so a question that the limit stopped is announced each time. */}
+          <p role="status" aria-live="polite" className="sr-only">
+            {failed?.code === 'rate_limited' ? t('tutor.limitNotAnswered') : ''}
+          </p>
 
           <form onSubmit={submit} className="flex flex-col gap-2">
             <label htmlFor="tutor-question" className="font-semibold">

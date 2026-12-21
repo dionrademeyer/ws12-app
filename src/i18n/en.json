@@ -813,5 +813,6 @@
   "tutor.reply.refusedAssignment": "I can't do work for you to hand in, but I can help you understand it. Tell me which part you're stuck on.",
   "tutor.reply.support": "It sounds like things are really hard right now. Thank you for saying so. You don't have to handle this alone. Please talk to a trusted adult today, like a parent, a teacher, your school counsellor or another adult you trust.",
   "tutor.reply.supportUrgent": "If you are in danger right now, go to a trusted adult straight away.",
-  "tutor.reply.supportLines": "Checked South African support lines will be listed here once the WS12 team has verified them."
+  "tutor.reply.supportLines": "Checked South African support lines will be listed here once the WS12 team has verified them.",
+  "tutor.limitNotAnswered": "That question was not answered because today's Tutor questions are used up."
 }

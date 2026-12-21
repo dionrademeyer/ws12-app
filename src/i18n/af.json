@@ -813,5 +813,6 @@
   "tutor.reply.refusedAssignment": "Ek kan nie werk vir jou doen om in te handig nie, maar ek kan jou help om dit te verstaan. Sê vir my waar jy vashaak.",
   "tutor.reply.support": "Dit klink of dinge nou regtig moeilik is. Dankie dat jy dit sê. Jy hoef dit nie alleen te hanteer nie. Praat asseblief vandag met 'n volwassene wat jy vertrou, soos 'n ouer, 'n onderwyser, jou skoolberader of 'n ander volwassene wat jy vertrou.",
   "tutor.reply.supportUrgent": "As jy nou in gevaar is, gaan dadelik na 'n volwassene wat jy vertrou.",
-  "tutor.reply.supportLines": "Nagegaande Suid-Afrikaanse hulplyne sal hier verskyn sodra die WS12-span hulle geverifieer het."
+  "tutor.reply.supportLines": "Nagegaande Suid-Afrikaanse hulplyne sal hier verskyn sodra die WS12-span hulle geverifieer het.",
+  "tutor.limitNotAnswered": "Daardie vraag is nie beantwoord nie, want vandag se tutorvrae is opgebruik."
 }

@@ -209,6 +209,11 @@ describe('AI Tutor screen', () => {
     await waitFor(() => expect(askTutor).toHaveBeenCalledTimes(2))
     expect(screen.queryByText(/could not answer just now/)).not.toBeInTheDocument()
     expect(screen.getByText(/You've used today's Tutor questions/)).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        "That question was not answered because today's Tutor questions are used up.",
+      ),
+    ).toHaveAttribute('aria-live', 'polite')
   })
 
   it('gives the support reply at the limit in the demo too', async () => {
