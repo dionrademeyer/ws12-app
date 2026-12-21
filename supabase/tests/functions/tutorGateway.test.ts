@@ -409,6 +409,10 @@ describe('model provider selection', () => {
     const timeoutFor = (value: string) =>
       readTutorModelConfig((name) => (name === 'AI_TIMEOUT_MS' ? value : undefined)).timeoutMs
     expect(timeoutFor('15000')).toBe(15000)
+    expect(timeoutFor('25000')).toBe(25000)
+    // Never as long as the app's own 30 second timeout.
+    expect(timeoutFor('30000')).toBe(20000)
+    expect(timeoutFor('60000')).toBe(20000)
     expect(timeoutFor('5')).toBe(20000)
     expect(timeoutFor('abc')).toBe(20000)
   })

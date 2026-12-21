@@ -33,7 +33,7 @@ Set these as Supabase secrets only (`supabase secrets set NAME=value`). Never co
 | `CHECKOUT_RETURN_URL`       | `create-checkout`                                   | Page the buyer returns to after paying, for example the app's My Library. https (or localhost)        |
 | `CHECKOUT_CANCEL_URL`       | `create-checkout`                                   | Page the buyer returns to after cancelling. https (or localhost)                                      |
 | `AI_PROVIDER`               | `ai-gateway`                                        | Leave unset. No provider is wired in until Didi chooses one, so every value means "not configured"    |
-| `AI_TIMEOUT_MS`             | `ai-gateway`                                        | Optional model timeout, 1000 to 60000 ms (default 20000)                                              |
+| `AI_TIMEOUT_MS`             | `ai-gateway`                                        | Optional model timeout, 1000 to 25000 ms (default 20000), below the app's 30 s                        |
 
 ## Deploying (needs the Supabase project, not done yet)
 

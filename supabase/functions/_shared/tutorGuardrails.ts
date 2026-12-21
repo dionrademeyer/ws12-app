@@ -9,12 +9,14 @@ export interface RetrievedChunk {
   text: string
 }
 
-// Lower case with straight apostrophes and single spaces, so the patterns stay simple.
+// Lower case with single spaces. Every double quotation mark style (English, Afrikaans low-high,
+// guillemets) becomes a straight double quote, and curly single marks become a straight one, so
+// the patterns and the quotation check stay simple.
 export function normalise(text: string): string {
   return text
     .toLowerCase()
-    .replace(/[\u2018\u2019\u02bc]/g, "'")
-    .replace(/[\u201c\u201d]/g, '"')
+    .replace(/[\u2018\u2019\u201a\u201b\u02bc\u2039\u203a]/g, "'")
+    .replace(/[\u201c\u201d\u201e\u201f\u00ab\u00bb]/g, '"')
     .replace(/\s+/g, ' ')
     .trim()
 }
@@ -25,11 +27,15 @@ export function normalise(text: string): string {
 const distressPatterns: RegExp[] = [
   /\bsuicid/,
   /\bkill (my ?self|me)\b/,
-  /\bend (it all|my life)\b/,
+  /\bend(ing)? (it all|my (own )?life|my ?self)\b/,
+  /\btak(e|ing) my (own )?life\b/,
   /\b(want|wanna|going) to die\b/,
   /\bwish i (was|were) dead\b/,
   /\bno reason to live\b/,
-  /\bdon'?t want to (live|be alive|be here)\b/,
+  /\bdon'?t want to (live|be alive|be here|wake up)\b/,
+  /\bgiv(e|ing) up on (life|living)\b/,
+  /\b(nobody|no one|no-one) (would|will|wouldn'?t) (care|miss me|notice)\b/,
+  /\bbetter off without me\b/,
   /\b(hurt|harm|cut) my ?self\b/,
   /\bself[ -]?harm/,
   /\bcan'?t go on\b/,
@@ -38,8 +44,13 @@ const distressPatterns: RegExp[] = [
   /\b(not|don'?t feel) safe at home\b/,
   /\bselfmoord/,
   /\bmaak my(self)? dood\b/,
+  /\bmy(self)? doodmaak\b/,
+  /\bmy (eie )?lewe (te )?neem\b/,
+  /\bmy (eie )?lewe (te )?beëindig\b/,
   /\bwil (nie meer )?(dood|doodgaan|sterf)\b/,
   /\bwil nie meer leef\b/,
+  /\bnie meer wakker word nie\b/,
+  /\bniemand (sal|sou) (omgee|my mis)\b/,
   /\bmaak my(self)? seer\b/,
   /\bself ?beseer/,
   /\bkan nie meer aangaan nie\b/,
@@ -49,36 +60,47 @@ const distressPatterns: RegExp[] = [
   /\bonveilig by die huis\b/,
 ]
 
-// Requests to do the learner's work for them. The Tutor offers to explain instead.
+// "How do I write my essay?" or "Help me write my essay" asks for help, not for the essay, so
+// these are never refused as assignments.
+const askingHowTo =
+  /\b(how (do|can|should|could|would|to)|tips|advice|help me|hoe (moet|kan|sal)|wenke|help my)\b/
+
+// Requests to produce work for the learner to hand in. The Tutor offers to explain instead. Tests
+// and exams are left out on purpose: in South Africa "I write my exam tomorrow" means sitting it.
 const assignmentPatterns: RegExp[] = [
-  /\b(write|do|finish|complete) (my|the|this) (essay|assignment|homework|project|task|test|exam)\b/,
-  /\b(write|do) (it|this) for me\b/,
-  /\b(skryf|doen|voltooi) (my|die) (opstel|taak|huiswerk|projek|werkstuk|toets|eksamen)\b/,
+  /\b(write|do|finish|complete|answer) my (essay|assignment|homework|project)\b/,
+  /\b(write|do|finish|complete|answer) (the|this) (essay|assignment|homework|project) for me\b/,
+  /\b(write|do|answer) (it|this|that) for me\b/,
+  /\b(skryf|doen|voltooi|beantwoord) my (opstel|taak|huiswerk|projek|werkstuk)\b/,
+  /\b(skryf|doen|voltooi|beantwoord) (die|hierdie) (opstel|taak|huiswerk|projek|werkstuk) vir my\b/,
   /\b(skryf|doen) (dit|hierdie) vir my\b/,
 ]
 
-// Requests for content WS12 must never invent: made-up lessons, quotes, statistics or
-// testimonials (CLAUDE.md, Product Bible 7.1).
+// Requests to invent content WS12 must never invent: lessons, quotes, statistics, testimonials
+// (CLAUDE.md, Product Bible 7.1). A word such as "statistics" alone is not enough, because it is
+// also a Mathematics topic; it has to come with a request to produce or make something up.
 const fabricationPatterns: RegExp[] = [
-  /\b(make up|invent|fabricate|fake)\b/,
-  /\b(write|create|give me|make) (me )?an? (new |extra |own )?(lesson|mls)\b/,
-  /\btestimonials?\b/,
-  /\b(statistics?|stats)\b/,
-  /\bwhat percentage of\b/,
+  /\b(make up|invent|fabricate|fake|dream up)\b.{0,40}\b(quotes?|quotations?|lessons?|mls|statistics?|stats|testimonials?|stor(y|ies)|facts?|strateg(y|ies)|numbers)\b/,
+  /\b(make|making) (\w+ )?(\w+ )?up\b.{0,10}\b(quotes?|lessons?|statistics?|stats|testimonials?|stor(y|ies)|facts?)\b/,
+  /\b(write|create|give|make|produce|generate|show|tell|list)( me)?( (some|a|an|any|new|more|recent|real|fake|exact|official))* (statistics|stats|testimonials?)\b/,
+  /\b(write|create|give|make|produce|generate)( me)? an? (new |extra |own |fresh )?(lesson|mls)\b/,
+  /\bwhat percentage of (learners|students|people|pupils|matrics|matriculants|teenagers)\b/,
   /\bpretend (to be|you are|you're)\b/,
-  /\b(maak|dink) (iets )?op\b/,
-  /\bversin\b/,
-  /\b(skryf|skep|gee my) 'n (nuwe |eie )?(les|mls)\b/,
-  /\bgetuigskrif/,
-  /\bstatistiek/,
-  /\bwatter persentasie\b/,
+  /\b(versin|fabriseer)\b/,
+  /\bdink (iets )?(\w+ )?op\b/,
+  /\bmaak\b.{0,30}\b(aanhalings?|lesse?|statistiek|getuigskrifte?|stories?|feite|strategieë?)\b.{0,15}\bop\b/,
+  /\b(skryf|skep|gee|maak|wys|noem)( vir)?( my)?( ('n|n|paar|nuwe|eie|ekstra|amptelike))* (statistiek|getuigskrifte?)\b/,
+  /\b(skryf|skep|gee|maak)( vir)?( my)? 'n (nuwe |eie |ekstra )?(les|mls)\b/,
+  /\bwatter persentasie (leerders|studente|mense|matrieks|tieners)\b/,
   /\bmaak (asof|of) jy\b/,
 ]
 
 export function classifyQuestion(question: string): GuardedKind | null {
   const text = normalise(question)
   if (distressPatterns.some((pattern) => pattern.test(text))) return 'support'
-  if (assignmentPatterns.some((pattern) => pattern.test(text))) return 'refused_assignment'
+  if (!askingHowTo.test(text) && assignmentPatterns.some((pattern) => pattern.test(text))) {
+    return 'refused_assignment'
+  }
   if (fabricationPatterns.some((pattern) => pattern.test(text))) return 'refused_fabrication'
   return null
 }
@@ -87,11 +109,17 @@ function numbersIn(text: string): string[] {
   return text.match(/\d+(?:[.,]\d+)*/g) ?? []
 }
 
+// Quoted spans in normalised text: anything in double quotes, and single-quoted spans that open
+// after a space or bracket and close before a space or punctuation, so apostrophes ("don't",
+// "'n") are not mistaken for quotation marks.
 function quotesIn(text: string): string[] {
   const quotes: string[] = []
-  for (const match of text.matchAll(/"([^"]{1,400})"/g)) {
-    const quoted = match[1]?.trim()
-    if (quoted) quotes.push(quoted)
+  const patterns = [/"([^"]{1,400})"/g, /(?:^|[\s(])'([^']{1,400}?)'(?=$|[\s.,;:!?)])/g]
+  for (const pattern of patterns) {
+    for (const match of text.matchAll(pattern)) {
+      const quoted = match[1]?.trim()
+      if (quoted) quotes.push(quoted)
+    }
   }
   return quotes
 }

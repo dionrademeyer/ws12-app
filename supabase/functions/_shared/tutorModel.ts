@@ -42,6 +42,10 @@ export const tutorInstructions = [
   'List the ids of the sources you used.',
 ].join('\n')
 
+// The app gives up after 30 seconds (src/data/supabaseTutor.ts), so the model must time out
+// well before that and the gateway can still answer with server_error.
+export const maxModelTimeoutMs = 25000
+
 export interface TutorModelConfig {
   provider: string
   timeoutMs: number
@@ -51,7 +55,10 @@ export function readTutorModelConfig(env: EnvReader): TutorModelConfig {
   const timeout = Number(env('AI_TIMEOUT_MS') ?? '')
   return {
     provider: (env('AI_PROVIDER') ?? 'none').trim().toLowerCase() || 'none',
-    timeoutMs: Number.isInteger(timeout) && timeout >= 1000 && timeout <= 60000 ? timeout : 20000,
+    timeoutMs:
+      Number.isInteger(timeout) && timeout >= 1000 && timeout <= maxModelTimeoutMs
+        ? timeout
+        : 20000,
   }
 }
 

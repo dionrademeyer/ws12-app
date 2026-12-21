@@ -207,6 +207,31 @@ describe('knowledge base chunks', () => {
     expect(row.rows[0]!.approved_at).not.toBeNull()
     await clearKnowledgeBase()
   })
+  it('go back to draft when the text of an approved chunk changes', async () => {
+    const contentId = await fixtureContent()
+    const id = await fixtureChunk(contentId, 'TEST FIXTURE approved text')
+    await asService(db, (tx) =>
+      tx.query("update public.kb_chunks set text = 'TEST FIXTURE edited text' where id = $1", [id]),
+    )
+    const edited = await db.query<{ status: string; approved_at: string | null }>(
+      'select status, approved_at from public.kb_chunks where id = $1',
+      [id],
+    )
+    expect(edited.rows).toEqual([{ status: 'draft', approved_at: null }])
+
+    await asService(db, (tx) =>
+      tx.query("update public.kb_chunks set status = 'approved' where id = $1", [id]),
+    )
+    await asService(db, (tx) =>
+      tx.query("update public.kb_chunks set source_label = 'TEST 9' where id = $1", [id]),
+    )
+    const relabelled = await db.query<{ status: string }>(
+      'select status from public.kb_chunks where id = $1',
+      [id],
+    )
+    expect(relabelled.rows).toEqual([{ status: 'approved' }])
+    await clearKnowledgeBase()
+  })
 })
 
 describe('retrieve_tutor_content()', () => {
