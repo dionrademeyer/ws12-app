@@ -2,7 +2,7 @@
 
 Updated by `ws12-product-lead` after every run. A sprint is DONE only when `ws12-qa` signs off every box.
 
-**Current sprint:** Sprint 6 (next up; most boxes need Didi first). Sprint 2 is BLOCKED on Didi, Sprint 3 is IN PROGRESS with one box blocked on Didi, Sprints 4 and 5 are DONE
+**Current sprint:** Sprint 6 (IN REVIEW: four boxes built and waiting for the independent `ws12-qa` review, the first content box BLOCKED on Didi). Sprint 2 is BLOCKED on Didi, Sprint 3 is IN PROGRESS with one box blocked on Didi, Sprints 4 and 5 are DONE
 **Sprint length:** 1 week
 **Status key:** TODO / IN PROGRESS / IN REVIEW / DONE / BLOCKED
 
@@ -13,6 +13,7 @@ Updated by `ws12-product-lead` after every run. A sprint is DONE only when `ws12
 - [ ] WS12 Constitution (if it exists)
 - [x] Supabase project: DECIDED 2026-12-12. Didi chose a new project. Created "ws12-app" (ref `ycuruksuyfkfgwysqcut`, region eu-west-2 London, org WinStrat12). Use this project. Do not touch the old paused projects ("Winning Strategies for Grade 12", "WinStrat12App", "feedback") or "procrastination-warrior". Apply the migrations here, but only to this project.
 - [x] Apply the 9 migrations to "ws12-app": DONE 2026-12-15. Didi ran them in the SQL Editor as one file, and they are recorded under their original versions. 46 tables, RLS on every one. Supabase advisors: `my_consent_status` is flagged as a security definer view (by design, it shows learners only their own consent status; to be replaced by a function in a new migration so the linter passes); the WARN on security definer functions and the INFO on `consent_contacts`, `kb_chunks` and `payment_events` having no policies are by design (server only).
+- [ ] Apply the new migration `20261221000100_ai_tutor.sql` to "ws12-app" (Sprint 6, added 2026-12-21; nothing was applied by the agents). It replaces the `my_consent_status` view with a function, so the security definer view advisor finding goes away once it is applied.
 - [ ] Delete the empty table "WS12 all migrations" in ws12-app (made by mistake by the CSV importer on 2026-12-15; it is not part of the app). Table Editor, right-click the table, Delete table.
 - [ ] Google OAuth client ID for sign-in - needed by Sprint 2
 - [ ] PayFast sandbox and Stripe test keys - needed by Sprint 2 (My Library purchases)
@@ -23,7 +24,11 @@ Updated by `ws12-product-lead` after every run. A sprint is DONE only when `ws12
 - [ ] Approve adding Product Bible items to sprints (lesson card, Journey, Self-assessments, Parent home, Settings, Help, Logout, Exam calendar, Strategy Library, Achievements, Push notifications, offline sync, Admin) - see Product Bible Chapter 15, question 10
 - [ ] Lesson unlock rule and pre-season view for the Class of 2027 - needed by Sprint 3
 - [ ] Verified South African support lines for Help and the AI Tutor - needed by Sprint 2
-- [ ] AI model provider, budget and daily Tutor limit - needed by Sprint 6
+- [ ] AI model provider, budget and daily Tutor limit - needed by Sprint 6. The Tutor is built provider-neutral: no provider is wired in, and the daily limit is a placeholder of 20 questions per learner in `ai_agent_settings` (one SQL update to change)
+- [ ] Approve the first small set of lessons for the Tutor (Sprint 6 box 4): which lessons, in both languages, from the manuscript. Until then the Tutor honestly says it has no lessons to answer from
+- [ ] Deploy the `ai-gateway` edge function and keep `AI_PROVIDER` unset until a provider is chosen (no secrets needed beyond the Supabase ones)
+- [ ] Tutor chat retention: keep learner questions and replies in `ai_messages` for 90 days (Product Bible 7.4, proposed)? Nothing is deleted until Didi decides
+- [ ] Review the Tutor's fixed replies in English and Afrikaans (I don't know, no lessons yet, refusals, the support reply for a learner in distress), plus a first-language Afrikaans review
 - [ ] Parent purchases: does a parent's purchase cover one linked child, all linked children, or only the parent (Product Bible Chapter 15, question 18) - needed by Sprint 2
 - [ ] Grade 11 sign-ups: allow Class of 2027 learners who are still in Grade 11 the full experience (Product Bible Chapter 15, question 13) - needed by Sprint 2
 - [ ] Approve the withdraw rule: withdrawing consent (or the parent removing the link) removes the link and stops the child's data being processed (Product Bible 3.3, proposed)
@@ -126,14 +131,16 @@ Pulled forward and built on 2026-12-07 (commits c8865be to 2bc82bc). QA signed o
 
 Built on 2026-12-14 (commits f11562f to 1f873ca). The product lead's own review passed every box in round 2; the independent `ws12-qa` agent then reviewed the commits and signed off boxes 1 to 4 (840 tests, 360 and 1440 px in EN and AF), which is the sign-off for box 5. New migration `20261214000100_intelligence.sql` (no earlier migration edited), proven in PGlite only; not yet applied to "ws12-app" (see Needs from Didi). Contract in `docs/api-contract.md` ("Intelligence functions (Sprint 5)"). "Weak areas" use the Product Bible 3.9 definition (10 points below target, proposed). Events for the Tutor, lessons, strategies and self-assessments are defined and checked by the database, and are wired when those screens exist.
 
-## Sprint 6 - AI Tutor (status: TODO)
+## Sprint 6 - AI Tutor (status: IN REVIEW)
 
-- [ ] Tutor chat UI with suggested actions
-- [ ] AI service layer behind a Supabase edge function (no API keys in the browser)
-- [ ] Knowledge base tables and retrieval from approved WS12 content only
-- [ ] First controlled content: a small set of lessons approved by Didi
-- [ ] Guardrails: says "I don't know" rather than inventing content
+- [ ] Tutor chat UI with suggested actions (IN REVIEW: built in e6ac8e7, waiting for the independent `ws12-qa` review)
+- [ ] AI service layer behind a Supabase edge function (no API keys in the browser) (IN REVIEW: built in 25b7b66 and d832be9; no provider wired in, so it runs in "not configured" mode)
+- [ ] Knowledge base tables and retrieval from approved WS12 content only (IN REVIEW: built in d82d142, proven in PGlite with labelled test fixtures only)
+- [ ] First controlled content: a small set of lessons approved by Didi (BLOCKED: needs the manuscript and Didi's approved lessons; no lesson text was seeded or written)
+- [ ] Guardrails: says "I don't know" rather than inventing content (IN REVIEW: built in 25b7b66 with the gateway; fixed replies in e6ac8e7)
 - [ ] QA sign-off
+
+Built on 2026-12-21 (commits d82d142 to 364074d), provider-neutral and without any content from the book. New migration `20261221000100_ai_tutor.sql` (no earlier migration edited), proven in PGlite only and not applied to "ws12-app". The `ai-gateway` edge function is not deployed and no secret was set; no AI provider was called. Contract in `docs/api-contract.md` ("AI Tutor (Sprint 6)").
 
 ## Sprint 7 - Launch readiness (status: TODO)
 
@@ -150,6 +157,15 @@ Built on 2026-12-14 (commits f11562f to 1f873ca). The product lead's own review 
 ## Run log
 
 Newest first. One entry per run: date, sprint, what was done, what QA found, what is blocked.
+
+### 2026-12-21 - Sprint 6 (IN REVIEW), Sprint 2 (BLOCKED), Sprint 3 (IN PROGRESS)
+
+- Nothing new from Didi since 2026-12-15, so Sprint 2 boxes 1, 4, 5 and 8 and the Sprint 3 weekly unlock box stay BLOCKED. Sprint 6 was started on everything that does not need Didi; the first content box is BLOCKED (manuscript and approved lessons).
+- The product lead could not start subagents in this runtime (no agent tool), so it built the work itself as `ws12-supabase`, `ws12-ai` and `ws12-frontend` would. No box is ticked: the coordinator runs the independent `ws12-qa` review afterwards, and only that review can tick boxes. The product lead's own checks below are not a QA sign-off.
+- Built: new migration with `my_consent_status()` as a function instead of the security definer view (RLS test and grant list updated; the app never called it); `kb_chunks` extended with status, source label, position and a keyword search column, approval only from approved content at its current version; `retrieve_tutor_content` (approved chunks only, in the learner's language and tier, relevant only when at least half the question's search words match); `tutor_status`; `tutor_begin_turn` (consent, daily limit under a lock, SA day); `tutor_record_reply` (service role only, answers need approved sources, support flags the question); server-only `ai_agent_settings` with the daily limit placeholder 20. `ai-gateway` edge function: question guardrails first (distress always gets the support reply, even at the limit or before consent; assignments and invented lessons, quotes, statistics or testimonials refused in EN and AF), then the turn, retrieval, model (none wired, so "not configured"), and an answer check that every source was retrieved and every number and quotation is in the sources, else "I don't know". A model would only get the instructions, question, language, grade and retrieved chunks; logs carry only an error name and code. A deterministic fake model exists in the tests folder only. Tutor screen: greeting built in the app, honest "no approved lessons yet" notice, suggested actions (Create a study plan opens the Planner), thread, thinking state, retry, offline, daily limit with questions left, the "uses the WS12 book" line, support reply pointing to a trusted adult with the support lines placeholder and no numbers; demo Tutor with the same guardrails and limit; `ai_tutor_opened` and `ai_question_asked` events.
+- Checks: 951 tests pass (65 files, up from 840); format, copy check, lint, type check and build pass. Tutor screen checked in the built app (demo) at 360, 768, 1024 and 1440 px in English and Afrikaans with Playwright: no horizontal overflow, no console errors, no hamburger.
+- Notes for the reviewer: the demo imports the question guardrails from `supabase/functions/_shared/tutorGuardrails.ts` so both use one list; the Tutor chat lives in screen memory only (no history view yet); a question is counted when it is saved, so a retry after a model failure counts again; the distress and refusal lists are keyword rules and lean towards caution; the new Afrikaans strings need the first-language review.
+- Blocked: Sprint 6 first content (manuscript and approved lessons), plus the provider, budget and real daily limit for the Tutor to answer; Sprint 2 live sign-in, library and payments (Google OAuth client, sandbox keys, tier contents); Sprint 3 weekly unlock (unlock rule). Didi to apply the new migration to "ws12-app".
 
 ### 2026-12-14 - Sprint 5 (DONE), Sprint 2 (BLOCKED), Sprint 3 (IN PROGRESS)
 
