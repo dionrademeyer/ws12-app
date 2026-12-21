@@ -9,34 +9,41 @@ Each function folder holds a small Deno entry point (`index.ts`). The logic live
 | `payfast-itn`      | PayFast, server to server  | Verifies source IP, signature, merchant, amount and the PayFast validate call, then records the payment once.        |
 | `stripe-webhook`   | Stripe, server to server   | Verifies the `Stripe-Signature` header, then records completed checkouts and full refunds once.                      |
 | `create-checkout`  | The app, signed-in user    | Reads the tier price on the server, returns a signed PayFast sandbox form or a Stripe test mode Checkout link.       |
+| `ai-gateway`       | The app, signed-in learner | The AI Tutor: guardrails, consent and daily limit, retrieval of approved chunks, model call (none wired yet), reply. |
 
 ## Secrets
 
 Set these as Supabase secrets only (`supabase secrets set NAME=value`). Never commit values and never put them in a `VITE_` variable.
 
-| Name                        | Used by                                                  | Notes                                                                                                 |
-| --------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `SUPABASE_URL`              | all                                                      | Provided by Supabase                                                                                  |
-| `SUPABASE_ANON_KEY`         | `request-consent`, `library-download`                    | Provided by Supabase; used with the caller's session so Row Level Security applies                    |
-| `SUPABASE_SERVICE_ROLE_KEY` | all                                                      | Provided by Supabase; used only for consent contacts, payments and signed links                       |
-| `ALLOWED_ORIGINS`           | `request-consent`, `library-download`, `create-checkout` | Comma separated app origins for CORS, for example the app subdomain and the local dev server          |
-| `CONSENT_CONTACT_KEY`       | `request-consent`                                        | 32 random bytes, base64 encoded (`openssl rand -base64 32`). Encrypts stored parent contacts          |
-| `CONSENT_SENDING_ENABLED`   | `request-consent`                                        | Leave unset. Real consent messages need Didi's approval and an email provider, which is not chosen    |
-| `PAYFAST_MODE`              | `payfast-itn`, `create-checkout`                         | Must be `sandbox`. Any other value makes the function refuse every request                            |
-| `PAYFAST_MERCHANT_ID`       | `payfast-itn`, `create-checkout`                         | Sandbox merchant id                                                                                   |
-| `PAYFAST_MERCHANT_KEY`      | `create-checkout`                                        | Sandbox merchant key. PayFast's form carries it to the browser by design; the passphrase stays secret |
-| `PAYFAST_PASSPHRASE`        | `payfast-itn`, `create-checkout`                         | Sandbox passphrase, required                                                                          |
-| `PAYFAST_ALLOWED_IPS`       | `payfast-itn`                                            | Optional comma separated CIDR list that replaces the built-in PayFast ranges                          |
-| `STRIPE_SECRET_KEY`         | `stripe-webhook`, `create-checkout`                      | Must start with `sk_test_`, otherwise the function refuses every request                              |
-| `STRIPE_WEBHOOK_SECRET`     | `stripe-webhook`                                         | The `whsec_` signing secret of the test mode webhook endpoint                                         |
-| `CHECKOUT_RETURN_URL`       | `create-checkout`                                        | Page the buyer returns to after paying, for example the app's My Library. https (or localhost)        |
-| `CHECKOUT_CANCEL_URL`       | `create-checkout`                                        | Page the buyer returns to after cancelling. https (or localhost)                                      |
+| Name                        | Used by                                             | Notes                                                                                                 |
+| --------------------------- | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `SUPABASE_URL`              | all                                                 | Provided by Supabase                                                                                  |
+| `SUPABASE_ANON_KEY`         | `request-consent`, `library-download`, `ai-gateway` | Provided by Supabase; used with the caller's session so Row Level Security applies                    |
+| `SUPABASE_SERVICE_ROLE_KEY` | all                                                 | Provided by Supabase; used only for consent contacts, payments and signed links                       |
+| `ALLOWED_ORIGINS`           | the four functions the app calls                    | Comma separated app origins for CORS, for example the app subdomain and the local dev server          |
+| `CONSENT_CONTACT_KEY`       | `request-consent`                                   | 32 random bytes, base64 encoded (`openssl rand -base64 32`). Encrypts stored parent contacts          |
+| `CONSENT_SENDING_ENABLED`   | `request-consent`                                   | Leave unset. Real consent messages need Didi's approval and an email provider, which is not chosen    |
+| `PAYFAST_MODE`              | `payfast-itn`, `create-checkout`                    | Must be `sandbox`. Any other value makes the function refuse every request                            |
+| `PAYFAST_MERCHANT_ID`       | `payfast-itn`, `create-checkout`                    | Sandbox merchant id                                                                                   |
+| `PAYFAST_MERCHANT_KEY`      | `create-checkout`                                   | Sandbox merchant key. PayFast's form carries it to the browser by design; the passphrase stays secret |
+| `PAYFAST_PASSPHRASE`        | `payfast-itn`, `create-checkout`                    | Sandbox passphrase, required                                                                          |
+| `PAYFAST_ALLOWED_IPS`       | `payfast-itn`                                       | Optional comma separated CIDR list that replaces the built-in PayFast ranges                          |
+| `STRIPE_SECRET_KEY`         | `stripe-webhook`, `create-checkout`                 | Must start with `sk_test_`, otherwise the function refuses every request                              |
+| `STRIPE_WEBHOOK_SECRET`     | `stripe-webhook`                                    | The `whsec_` signing secret of the test mode webhook endpoint                                         |
+| `CHECKOUT_RETURN_URL`       | `create-checkout`                                   | Page the buyer returns to after paying, for example the app's My Library. https (or localhost)        |
+| `CHECKOUT_CANCEL_URL`       | `create-checkout`                                   | Page the buyer returns to after cancelling. https (or localhost)                                      |
+| `AI_PROVIDER`               | `ai-gateway`                                        | Leave unset. No provider is wired in until Didi chooses one, so every value means "not configured"    |
+| `AI_TIMEOUT_MS`             | `ai-gateway`                                        | Optional model timeout, 1000 to 60000 ms (default 20000)                                              |
 
 ## Deploying (needs the Supabase project, not done yet)
 
 - `payfast-itn` and `stripe-webhook` are called by PayFast and Stripe without a Supabase session, so they are deployed with JWT verification off: `supabase functions deploy payfast-itn --no-verify-jwt` and the same for `stripe-webhook`. Their own signature checks protect them.
-- `request-consent`, `library-download` and `create-checkout` keep JWT verification on.
+- `request-consent`, `library-download`, `create-checkout` and `ai-gateway` keep JWT verification on.
 - Enable `pg_cron` if the daily `run_housekeeping()` job should run in the database; the migration schedules it only when the extension exists.
+
+## AI Tutor conventions
+
+`ai-gateway` never sends a name, email or id to a model: only the instructions, the question, the language, the grade and the retrieved approved chunks (`TutorModelInput` in `_shared/tutorModel.ts`). Guardrails are in `_shared/tutorGuardrails.ts`. The daily limit and retrieval thresholds live in the server-only `ai_agent_settings` table, so they change without a deploy. A real provider is added as one `TutorModel` in `tutorModelFor`, after Didi chooses it. The fake model in `supabase/tests/functions/fakeTutorModel.ts` is for tests only.
 
 ## Checkout conventions
 
