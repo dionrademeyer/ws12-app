@@ -26,6 +26,7 @@ import {
   ResetPasswordScreen,
   SettingsScreen,
   SignInScreen,
+  TutorScreen,
   VerifyEmailScreen,
 } from './lazyScreens'
 import { dashboardPath } from './navigation'
@@ -68,7 +69,7 @@ export const routes: RouteObject[] = [
               { path: 'goals', element: <GoalsScreen /> },
               { path: 'planner', element: <PlannerScreen /> },
               { path: 'progress', element: <ProgressScreen /> },
-              { path: 'tutor', element: <PlannedScreen titleKey="nav.tutor" /> },
+              { path: 'tutor', element: <TutorScreen /> },
               { path: 'journey', element: <PlannedScreen titleKey="nav.journey" /> },
               { path: 'strategies', element: <PlannedScreen titleKey="nav.strategies" /> },
               { path: 'library', element: <LibraryScreen /> },

@@ -82,6 +82,10 @@ export const PlannerScreen = lazy(() =>
   import('../features/planner/PlannerScreen').then((m) => ({ default: m.PlannerScreen })),
 )
 
+export const TutorScreen = lazy(() =>
+  import('../features/tutor/TutorScreen').then((m) => ({ default: m.TutorScreen })),
+)
+
 export const ProgressScreen = lazy(() =>
   import('../features/progress/ProgressScreen').then((m) => ({ default: m.ProgressScreen })),
 )

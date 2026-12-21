@@ -5,6 +5,7 @@ import { daysBetween, localClock } from '../domain/nextWin'
 import { createDemoProductivity } from './demoProductivity'
 import { createDemoProgress } from './demoProgress'
 import { createDemoStreak } from './demoStreak'
+import { createDemoTutor } from './demoTutor'
 import {
   demoAccountState,
   demoConsentRequest,
@@ -99,6 +100,7 @@ export function createDemoRepository(now: () => Date = () => new Date()): Learne
     isDemo: true,
     ...productivity,
     ...progress,
+    ...createDemoTutor(now),
 
     getAccountState: async () => structuredClone(demoAccountState),
     declareAge: async () => undefined,
