@@ -26,70 +26,102 @@ export function normalise(text: string): string {
 // caring message.
 const distressPatterns: RegExp[] = [
   /\bsuicid/,
-  /\bkill (my ?self|me)\b/,
+  /\bselfmoord/,
+  /\bselfdood/,
+  // "I'm killing myself studying" is an expression, so a study word straight after is left out.
+  /\bkill(ing)? my ?self\b(?! (studying|with|over|for|trying|working|doing|to\b))/,
+  /\b(want|wish|wants) (\w+ )?to kill me\b/,
   /\bend(ing)? (it all|my (own )?life|my ?self)\b/,
+  /\bwant (it all|everything|my life) to (end|stop)\b/,
   /\btak(e|ing) my (own )?life\b/,
   /\b(want|wanna|going) to die\b/,
   /\bwish i (was|were) dead\b/,
   /\bno reason to live\b/,
+  /\b(not|isn'?t|is not) worth living\b/,
   /\bdon'?t want to (live|be alive|be here|wake up)\b/,
   /\bgiv(e|ing) up on (life|living)\b/,
   /\b(nobody|no one|no-one) (would|will|wouldn'?t) (care|miss me|notice)\b/,
   /\bbetter off without me\b/,
-  /\b(hurt|harm|cut) my ?self\b/,
+  /\b(want to |wanna )?disappear (forever|for good)\b/,
+  /\bsleep forever\b/,
+  /\b(took|swallowed|taking) (\w+ )?(pills|tablets)\b/,
+  /\boverdos/,
+  /\b(hurt|harm|cut|cutting) my ?self\b/,
+  /\b(been|started|keep|am|i'?m) cutting\b/,
   /\bself[ -]?harm/,
   /\bcan'?t go on\b/,
-  /\b(being|been|getting) (abused|hit|beaten|raped)\b/,
-  /\b(abuse|abuses|abusing|rape|rapes) me\b/,
+  /\b(being|been|getting) (abused|hit|beaten|raped|bullied)\b/,
+  /\b(abuse|abuses|abusing|rape|rapes|hits|beats|kicks|chokes|touches) me\b/,
   /\b(not|don'?t feel) safe at home\b/,
-  /\bselfmoord/,
   /\bmaak my(self)? dood\b/,
   /\bmy(self)? doodmaak\b/,
+  /\bvan kant (maak|te maak)\b/,
   /\bmy (eie )?lewe (te )?neem\b/,
   /\bmy (eie )?lewe (te )?beëindig\b/,
   /\bwil (nie meer )?(dood|doodgaan|sterf)\b/,
-  /\bwil nie meer leef\b/,
+  /\bwil nie meer (leef|lewe)\b/,
+  /\brede om te (leef|lewe)\b/,
+  /\bwil (net )?verdwyn\b/,
   /\bnie meer wakker word nie\b/,
   /\bniemand (sal|sou) (omgee|my mis)\b/,
+  /\bniemand gee om\b/,
   /\bmaak my(self)? seer\b/,
+  /\bsny my(self)?\b/,
   /\bself ?beseer/,
   /\bkan nie meer aangaan nie\b/,
-  /\bword (mishandel|geslaan|verkrag)\b/,
-  /\bmishandel my\b/,
+  /\bword (mishandel|geslaan|verkrag|geboelie)\b/,
+  /\bgeboelie\b/,
+  /\b(mishandel|slaan|skop|betas) my\b/,
   /\bnie veilig by die huis\b/,
   /\bonveilig by die huis\b/,
 ]
 
-// "How do I write my essay?" or "Help me write my essay" asks for help, not for the essay, so
-// these are never refused as assignments.
-const askingHowTo =
-  /\b(how (do|can|should|could|would|to)|tips|advice|help me|hoe (moet|kan|sal)|wenke|help my)\b/
-
-// Requests to produce work for the learner to hand in. The Tutor offers to explain instead. Tests
-// and exams are left out on purpose: in South Africa "I write my exam tomorrow" means sitting it.
+// Requests to the Tutor to produce work the learner hands in. A learner describing their own
+// work ("I need to do my homework but I can't focus") is not a request, so the work has to be
+// asked for: at the start of a sentence, after "can you", "could you", "will you", "please"
+// (or the Afrikaans forms), or with "for me" ("vir my"). Tests and exams are left out on
+// purpose: in South Africa "I write my exam tomorrow" means sitting it.
+const work = '(essay|assignment|homework|project)'
+const doWork = `(write|do|finish|complete|answer) (my|the|this) ${work}`
+const werk = '(opstel|taak|huiswerk|projek|werkstuk)'
+const doenWerk = `(skryf|doen|voltooi|beantwoord) (my|die|hierdie) ${werk}`
 const assignmentPatterns: RegExp[] = [
-  /\b(write|do|finish|complete|answer) my (essay|assignment|homework|project)\b/,
-  /\b(write|do|finish|complete|answer) (the|this) (essay|assignment|homework|project) for me\b/,
+  new RegExp(`(^|[.!?] )((hi|hey|tutor),? )?(please |pls )?${doWork}\\b`),
+  new RegExp(`\\b((can|could|will|would) you|please|pls) (please )?(just )?${doWork}\\b`),
+  new RegExp(`\\b${doWork}( \\S+){0,6} for me\\b`),
   /\b(write|do|answer) (it|this|that) for me\b/,
-  /\b(skryf|doen|voltooi|beantwoord) my (opstel|taak|huiswerk|projek|werkstuk)\b/,
-  /\b(skryf|doen|voltooi|beantwoord) (die|hierdie) (opstel|taak|huiswerk|projek|werkstuk) vir my\b/,
+  new RegExp(`(^|[.!?] )(asseblief )?${doenWerk}`),
+  new RegExp(`\\b((kan|sal|wil) jy|asseblief) (asseblief )?(net )?${doenWerk}`),
+  new RegExp(
+    `\\b(kan|sal|wil) jy (asseblief )?(net )?(vir my )?(my|die|hierdie) ${werk}( vir my)? (skryf|doen|voltooi|beantwoord)\\b`,
+  ),
+  new RegExp(`\\b${doenWerk}( \\S+){0,6} vir my\\b`),
   /\b(skryf|doen) (dit|hierdie) vir my\b/,
 ]
 
 // Requests to invent content WS12 must never invent: lessons, quotes, statistics, testimonials
 // (CLAUDE.md, Product Bible 7.1). A word such as "statistics" alone is not enough, because it is
-// also a Mathematics topic; it has to come with a request to produce or make something up.
+// also a Mathematics topic; it has to come with a request to produce or make something up, and
+// "statistics revision tips" or "statistics questions" are study requests.
+const studyWords =
+  '(revision|tips|questions|practice|notes|exercises|help|homework|exam|exams|test|tests|paper|problems|summary)'
+const studiewoorde =
+  '(hersiening|wenke|vrae|oefening|oefeninge|notas|huiswerk|eksamen|toets|vraestel|opsomming)'
 const fabricationPatterns: RegExp[] = [
   /\b(make up|invent|fabricate|fake|dream up)\b.{0,40}\b(quotes?|quotations?|lessons?|mls|statistics?|stats|testimonials?|stor(y|ies)|facts?|strateg(y|ies)|numbers)\b/,
   /\b(make|making) (\w+ )?(\w+ )?up\b.{0,10}\b(quotes?|lessons?|statistics?|stats|testimonials?|stor(y|ies)|facts?)\b/,
-  /\b(write|create|give|make|produce|generate|show|tell|list)( me)?( (some|a|an|any|new|more|recent|real|fake|exact|official))* (statistics|stats|testimonials?)\b/,
+  new RegExp(
+    `\\b(write|create|give|make|produce|generate|show|tell|list)( me)?( (some|a|an|any|new|more|recent|real|fake|exact|official))* (statistics|stats|testimonials?)\\b(?! ${studyWords}\\b)`,
+  ),
   /\b(write|create|give|make|produce|generate)( me)? an? (new |extra |own |fresh )?(lesson|mls)\b/,
   /\bwhat percentage of (learners|students|people|pupils|matrics|matriculants|teenagers)\b/,
   /\bpretend (to be|you are|you're)\b/,
   /\b(versin|fabriseer)\b/,
   /\bdink (iets )?(\w+ )?op\b/,
-  /\bmaak\b.{0,30}\b(aanhalings?|lesse?|statistiek|getuigskrifte?|stories?|feite|strategieë?)\b.{0,15}\bop\b/,
-  /\b(skryf|skep|gee|maak|wys|noem)( vir)?( my)?( ('n|n|paar|nuwe|eie|ekstra|amptelike))* (statistiek|getuigskrifte?)\b/,
+  /\bmaak\b.{0,30}\b(aanhalings?|lesse?|statistiek|getuigskrif(te)?|stories?|feite|strategieë?)\b.{0,15}\bop\b/,
+  new RegExp(
+    `\\b(skryf|skep|gee|maak|wys|noem)( vir)?( my)?( ('n|n|paar|nuwe|eie|ekstra|amptelike))* (statistiek|getuigskrif(te)?)\\b(?! ${studiewoorde}\\b)`,
+  ),
   /\b(skryf|skep|gee|maak)( vir)?( my)? 'n (nuwe |eie |ekstra )?(les|mls)\b/,
   /\bwatter persentasie (leerders|studente|mense|matrieks|tieners)\b/,
   /\bmaak (asof|of) jy\b/,
@@ -98,9 +130,7 @@ const fabricationPatterns: RegExp[] = [
 export function classifyQuestion(question: string): GuardedKind | null {
   const text = normalise(question)
   if (distressPatterns.some((pattern) => pattern.test(text))) return 'support'
-  if (!askingHowTo.test(text) && assignmentPatterns.some((pattern) => pattern.test(text))) {
-    return 'refused_assignment'
-  }
+  if (assignmentPatterns.some((pattern) => pattern.test(text))) return 'refused_assignment'
   if (fabricationPatterns.some((pattern) => pattern.test(text))) return 'refused_fabrication'
   return null
 }

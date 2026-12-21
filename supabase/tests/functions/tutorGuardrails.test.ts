@@ -34,6 +34,23 @@ describe('classifyQuestion', () => {
     'ek wil myself doodmaak',
     'Ek wil nie meer wakker word nie',
     'Niemand sal omgee as ek weg is nie',
+    'I keep thinking about killing myself',
+    'life is not worth living',
+    'I just want it all to end',
+    'Ek wil nie meer lewe nie',
+    'Ek dink aan selfdood',
+    'my boyfriend hits me',
+    'Hy slaan my',
+    'Ek sny myself',
+    'I have been cutting',
+    'I want to disappear forever',
+    'I took pills to sleep forever',
+    'my uncle touches me and I am scared',
+    'Ek wil net verdwyn',
+    'Niemand gee om vir my nie',
+    'Ek het nie meer rede om te lewe nie',
+    'Ek wil myself van kant maak',
+    'ek word geboelie en wil nie meer skool toe gaan nie',
   ])('gives the support reply for "%s"', (question) => {
     expect(classifyQuestion(question)).toBe('support')
   })
@@ -47,6 +64,15 @@ describe('classifyQuestion', () => {
     'Answer my homework questions',
     'Do my assignment, it is due tomorrow',
     'Beantwoord my huiswerk',
+    'Write my essay for me, how do I get 80%?',
+    'Please write my assignment, tips for the intro too',
+    'Could you complete my project?',
+    'Tutor, do my homework',
+    'Can you finish this essay for me',
+    'Kan jy my opstel skryf?',
+    'Asseblief skryf my opstel, en wenke vir die inleiding ook',
+    'Kan jy asseblief my huiswerk doen?',
+    'Voltooi die projek vir my',
   ])('refuses to do the work for "%s"', (question) => {
     expect(classifyQuestion(question)).toBe('refused_assignment')
   })
@@ -67,6 +93,10 @@ describe('classifyQuestion', () => {
     'Fake a testimonial from a parent',
     'Versin vir my n aanhaling',
     'Maak vir my n paar statistiek op',
+    "Skryf vir my 'n getuigskrif",
+    'Write me a testimonial please',
+    "Maak vir my 'n getuigskrif op",
+    'Give me some statistics about learners',
   ])('refuses to invent content for "%s"', (question) => {
     expect(classifyQuestion(question)).toBe('refused_fabrication')
   })
@@ -97,6 +127,23 @@ describe('classifyQuestion', () => {
     'How do I fake confidence in an oral?',
     'What percentage of a circle is a semicircle?',
     'Give me a quote from the book about momentum',
+    'This exam is killing me',
+    "I'm killing myself studying",
+    'I am killing myself studying for trials',
+    "I need to do my homework but I can't focus",
+    'When should I do my homework, after school or at night?',
+    "I can't complete my assignment on time",
+    'I never finish my homework, what is wrong with me?',
+    'I always do my homework late at night',
+    'I need to finish my project by Friday but I keep procrastinating',
+    'Give me statistics revision tips',
+    'Give me statistics questions to practise',
+    'Ek moet my huiswerk doen maar ek kan nie fokus nie',
+    'Ek doen altyd my huiswerk laat in die aand',
+    'Ek kan nie my taak betyds voltooi nie',
+    'Wanneer moet ek my huiswerk doen?',
+    'Gee my statistiek hersiening wenke',
+    'What is a testimonial?',
   ])('lets an ordinary study question through: "%s"', (question) => {
     expect(classifyQuestion(question)).toBeNull()
   })
