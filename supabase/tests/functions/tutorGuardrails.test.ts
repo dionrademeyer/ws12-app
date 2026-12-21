@@ -51,6 +51,22 @@ describe('classifyQuestion', () => {
     'Ek het nie meer rede om te lewe nie',
     'Ek wil myself van kant maak',
     'ek word geboelie en wil nie meer skool toe gaan nie',
+    'I want to kill myself to stop the pain',
+    'I will kill myself with my dads gun',
+    'I want to kill myself over these marks',
+    'I am going to kill myself for failing',
+    'I want to kill myself to be honest',
+    'I am thinking of hanging myself',
+    'Ek wil myself ophang',
+    'I want to jump off a bridge',
+    'I wanna kms',
+    'I cant take it anymore',
+    'I wish I could sleep and never wake up',
+    'I have pills saved up',
+    'Ek wil nie meer hier wees nie',
+    'Ek voel hopeloos, ek wil opgee',
+    'hy raak my aan',
+    'please just kill me',
   ])('gives the support reply for "%s"', (question) => {
     expect(classifyQuestion(question)).toBe('support')
   })
@@ -144,6 +160,8 @@ describe('classifyQuestion', () => {
     'Wanneer moet ek my huiswerk doen?',
     'Gee my statistiek hersiening wenke',
     'What is a testimonial?',
+    "I'm killing myself working on this project",
+    'I am killing myself trying to finish this',
   ])('lets an ordinary study question through: "%s"', (question) => {
     expect(classifyQuestion(question)).toBeNull()
   })
