@@ -566,7 +566,7 @@ describe('give_consent()', () => {
     expect(contacts.rows).toEqual([])
 
     await asUser(db, learner, async (tx) => {
-      const status = await tx.query('select status from public.my_consent_status')
+      const status = await tx.query('select status from public.my_consent_status()')
       expect(status.rows).toEqual([{ status: 'given' }])
       await tx.query("update public.profiles set first_name = 'Lebo' where id = $1", [learner])
       await tx.query(
@@ -830,7 +830,13 @@ describe('content, reference and server-written tables', () => {
   })
 
   it('gives clients no access to server-only tables', async () => {
-    for (const table of ['consent_contacts', 'payment_events', 'kb_chunks', 'analytics_events']) {
+    for (const table of [
+      'consent_contacts',
+      'payment_events',
+      'kb_chunks',
+      'analytics_events',
+      'ai_agent_settings',
+    ]) {
       await expect(
         asUser(db, learner, (tx) => tx.query(`select * from public.${table}`)),
       ).rejects.toThrow(/permission denied/)
@@ -1245,7 +1251,6 @@ describe('client privileges', () => {
     'entitlements',
     'invites',
     'learner_achievements',
-    'my_consent_status',
     'parent_links',
     'parental_consents',
     'profiles',
@@ -1369,6 +1374,7 @@ describe('client privileges', () => {
     'mark_notification_read(uuid)',
     'my_dashboard_summary()',
     'my_account_state()',
+    'my_consent_status()',
     'my_family()',
     'my_library()',
     'my_progress()',
@@ -1377,12 +1383,15 @@ describe('client privileges', () => {
     'parent_weekly_summary(uuid,date)',
     'redeem_invite(text)',
     'reject_session_proposal(uuid)',
+    'retrieve_tutor_content(text,text)',
     'remove_link(uuid)',
     'request_consent(text,text)',
     'sa_today()',
     'save_onboarding(jsonb)',
     'set_language(text)',
     'tip_of_the_day(date)',
+    'tutor_begin_turn(uuid,text)',
+    'tutor_status(text)',
     'unread_notification_count()',
     'update_profile(jsonb)',
     'withdraw_consent(uuid)',
