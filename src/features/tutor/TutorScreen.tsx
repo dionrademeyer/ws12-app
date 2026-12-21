@@ -56,7 +56,9 @@ export function TutorScreen() {
   const ready = status.state.status === 'ready' ? status.state.data : null
   const limitReached = ready ? remainingOf(ready) === 0 : false
   const consentNeeded = failed?.code === 'consent_required'
-  const canAsk = Boolean(repository) && online && !pending && !limitReached && !consentNeeded
+  // The box stays open at the daily limit: the server still answers a learner in distress with
+  // the support reply (Product Bible 7.4) and answers anything else with the limit.
+  const canAsk = Boolean(repository) && online && !pending && !consentNeeded
 
   function add(entry: NewEntry) {
     nextId.current += 1
@@ -142,7 +144,9 @@ export function TutorScreen() {
           {!online && <Notice tone="error">{t('tutor.offline')}</Notice>}
           {consentNeeded && <Notice>{t('tutor.consentNeeded')}</Notice>}
 
-          {thread.length === 0 && <SuggestedActions disabled={!canAsk} onStart={start} />}
+          {thread.length === 0 && (
+            <SuggestedActions disabled={!canAsk || limitReached} onStart={start} />
+          )}
 
           {(thread.length > 0 || pending) && (
             <ol aria-label={t('tutor.thread')} aria-live="polite" className="flex flex-col gap-3">
@@ -187,7 +191,7 @@ export function TutorScreen() {
                 onChange={(event) => setDraft(event.target.value)}
                 onKeyDown={onKeyDown}
                 placeholder={t('tutor.input.placeholder')}
-                disabled={limitReached || consentNeeded}
+                disabled={consentNeeded}
                 aria-describedby="tutor-remaining"
                 className="min-h-12 w-full min-w-0 flex-1 resize-none rounded-2xl border-2 border-navy/20 bg-white px-4 py-2 text-base text-navy disabled:opacity-60"
               />

@@ -801,7 +801,7 @@
   "tutor.thinking": "Die tutor dink",
   "tutor.sources": "Uit {sources}",
   "tutor.remaining": "{remaining} van {limit} vrae oor vandag",
-  "tutor.limitReached": "Jy het vandag se tutorvrae gebruik. Jy kan weer ná middernag vra.",
+  "tutor.limitReached": "Jy het vandag se tutorvrae gebruik. Jy kan weer ná middernag vra. As iets jou pla, kan jy dit steeds vir die tutor sê, of met 'n volwassene praat wat jy vertrou.",
   "tutor.offline": "Die tutor het 'n verbinding nodig.",
   "tutor.error": "Die tutor kon nie nou antwoord nie. Kyk na jou verbinding en probeer weer.",
   "tutor.statusError": "Die tutor kon nie laai nie.",

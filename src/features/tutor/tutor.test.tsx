@@ -182,11 +182,45 @@ describe('AI Tutor screen', () => {
     expect(askTutor.mock.calls[1]![0]).toMatchObject({ message: 'Question' })
   })
 
-  it('closes the box when the daily limit is reached', async () => {
-    setup({ getTutorStatus: async () => ({ hasContent: false, dailyLimit: 20, usedToday: 20 }) })
+  it('keeps the box open at the daily limit so a learner in distress still gets support', async () => {
+    const askTutor = vi.fn(async (question: { message: string }) => {
+      if (question.message.includes('want to die')) {
+        return reply({ kind: 'support', conversationId: null, usedToday: null, dailyLimit: null })
+      }
+      throw new AppError('rate_limited')
+    })
+    const { user } = setup({
+      getTutorStatus: async () => ({ hasContent: false, dailyLimit: 20, usedToday: 20 }),
+      askTutor,
+    })
     expect(await screen.findByText(/You've used today's Tutor questions/)).toBeInTheDocument()
-    expect(screen.getByLabelText('Ask the Tutor')).toBeDisabled()
+    expect(
+      screen.getByText(/you can still tell the Tutor, or talk to a trusted adult/),
+    ).toBeInTheDocument()
     expect(screen.getByText('0 of 20 questions left today')).toBeInTheDocument()
+    expect(screen.getByLabelText('Ask the Tutor')).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Explain a concept' })).toBeDisabled()
+
+    await askQuestion(user, 'I want to die')
+    expect(await screen.findByText(/Please talk to a trusted adult today/)).toBeInTheDocument()
+    expect(screen.getByText('0 of 20 questions left today')).toBeInTheDocument()
+
+    await askQuestion(user, 'What is momentum?')
+    await waitFor(() => expect(askTutor).toHaveBeenCalledTimes(2))
+    expect(screen.queryByText(/could not answer just now/)).not.toBeInTheDocument()
+    expect(screen.getByText(/You've used today's Tutor questions/)).toBeInTheDocument()
+  })
+
+  it('gives the support reply at the limit in the demo too', async () => {
+    const user = userEvent.setup()
+    const repository = createDemoRepository()
+    for (let index = 0; index < 20; index += 1) {
+      await repository.askTutor({ message: `Q${index}`, language: 'en', conversationId: null })
+    }
+    renderWithBackend('/app/tutor', { repository })
+    expect(await screen.findByText(/You've used today's Tutor questions/)).toBeInTheDocument()
+    await askQuestion(user, 'I want to take my own life')
+    expect(await screen.findByText(/Please talk to a trusted adult today/)).toBeInTheDocument()
   })
 
   it('shows the limit message when the server says the limit is reached', async () => {

@@ -801,7 +801,7 @@
   "tutor.thinking": "The Tutor is thinking",
   "tutor.sources": "From {sources}",
   "tutor.remaining": "{remaining} of {limit} questions left today",
-  "tutor.limitReached": "You've used today's Tutor questions. You can ask again after midnight.",
+  "tutor.limitReached": "You've used today's Tutor questions. You can ask again after midnight. If something is worrying you, you can still tell the Tutor, or talk to a trusted adult.",
   "tutor.offline": "The Tutor needs a connection.",
   "tutor.error": "The Tutor could not answer just now. Check your connection and try again.",
   "tutor.statusError": "The Tutor could not load.",
