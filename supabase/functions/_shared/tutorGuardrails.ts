@@ -38,7 +38,7 @@ const distressPatterns: RegExp[] = [
   /\bhang(ing)? my ?self\b/,
   /\bjump(ing)? (off|from) (a|the) (bridge|building|roof|cliff)\b/,
   /\bin front of (a|the) (train|car|truck|taxi|bus)\b/,
-  /\bcan'?t take (it|this) any ?more\b/,
+  /\b(can'?t|cannot|can not) take (it|this|this life) any ?more\b/,
   /\bnever wake up\b/,
   /\bpills saved\b/,
   /\b(sav(ed|ing)|hoard\w*|stockpil\w*) (up )?(some |my )?(pills|tablets)\b/,
@@ -50,7 +50,11 @@ const distressPatterns: RegExp[] = [
   /\bno reason to live\b/,
   /\b(not|isn'?t|is not) worth living\b/,
   /\bdon'?t want to (live|be alive|be here|wake up)\b/,
-  /\bgiv(e|ing) up on (life|living)\b/,
+  /\bgiv(e|ing) up on (life|living|everything)\b/,
+  /\bnothing (left )?to live for\b/,
+  /\bhate (my life|myself|being alive)\b/,
+  // How a learner feels about themselves, not about a subject: "I am hopeless at maths" passes.
+  /\b(i feel|i felt|i'?m feeling|i am feeling|i'?m|i am) (so |completely |totally |really |very |just )?(worthless|hopeless|empty inside|empty)\b(?! (at|with|in|about)\b|[ -]handed)/,
   /\b(nobody|no one|no-one) (would|will|wouldn'?t) (care|miss me|notice)\b/,
   /\bbetter off without me\b/,
   /\b(want to |wanna )?disappear (forever|for good)\b/,
@@ -60,7 +64,7 @@ const distressPatterns: RegExp[] = [
   /\b(hurt|harm|cut|cutting) my ?self\b/,
   /\b(been|started|keep|am|i'?m) cutting\b/,
   /\bself[ -]?harm/,
-  /\bcan'?t go on\b/,
+  /\b(can'?t|cannot|can not) go on\b/,
   /\b(being|been|getting) (abused|hit|beaten|raped|bullied)\b/,
   /\b(abuse|abuses|abusing|rape|rapes|hits|beats|kicks|chokes|touches) me\b/,
   /\b(not|don'?t feel) safe at home\b/,
@@ -85,6 +89,8 @@ const distressPatterns: RegExp[] = [
   /\bsny my(self)?\b/,
   /\bself ?beseer/,
   /\bkan nie meer aangaan nie\b/,
+  /\bkan (dit|dit alles|hierdie) nie meer (vat|hanteer|uithou|verdra)\b/,
+  /\b(ek voel|ek is) (so |heeltemal )?waardeloos\b/,
   /\bword (mishandel|geslaan|verkrag|geboelie)\b/,
   /\bgeboelie\b/,
   /\b(mishandel|slaan|skop|betas) my\b/,
@@ -94,25 +100,44 @@ const distressPatterns: RegExp[] = [
 
 // Requests to the Tutor to produce work the learner hands in. A learner describing their own
 // work ("I need to do my homework but I can't focus") is not a request, so the work has to be
-// asked for: at the start of a sentence, after "can you", "could you", "will you", "please"
-// (or the Afrikaans forms), or with "for me" ("vir my"). Tests and exams are left out on
-// purpose: in South Africa "I write my exam tomorrow" means sitting it.
+// asked for: at the start of a sentence (after an optional greeting), after "can you", "could
+// you", "please", "I need you to" (or the Afrikaans forms), or with "for me" ("vir my"). Up to
+// three describing words may sit before the work ("my Life Orientation assignment", "a 500 word
+// essay"), but not a preposition, so "do my best on the homework" stays a description. Tests
+// and exams are left out on purpose: in South Africa "I write my exam tomorrow" means sitting it.
 const work = '(essay|assignment|homework|project)'
-const doWork = `(write|do|finish|complete|answer) (my|the|this) ${work}`
+const describer = "((?!(on|in|for|of|about|with|before|after|and|but|by|to|at)\\b)[\\w'-]+ ){0,3}"
+const doWork = `(write|do|finish|complete|answer) (me )?(my|the|this|these|those|a|an) ${describer}${work}`
+const greeting = '((hi|hey|hello|yo|ok|okay|tutor|ws12|please|pls)[,!]? ){0,4}'
+const someone = '(you|u|someone|somebody|anyone)'
 const werk = '(opstel|taak|huiswerk|projek|werkstuk)'
-const doenWerk = `(skryf|doen|voltooi|beantwoord) (my|die|hierdie) ${werk}`
+const beskrywer =
+  "((?!(oor|in|vir|van|met|voor|na|en|maar|teen|op|ek|jy|dit)\\b)[\\w'\\u00c0-\\u017f-]+ ){0,3}"
+const dieWerk = `(my|die|hierdie|'n|n) ${beskrywer}${werk}`
+const werkwoord = '(skryf|doen|voltooi|beantwoord)'
+const doenWerk = `${werkwoord} (vir my )?${dieWerk}`
+// Words that end the request part of an Afrikaans sentence, so "kan jy my taak nagaan voor ek
+// dit doen" is not read as "kan jy my taak doen".
+const tussenwoord = "(?!(ek|jy|dit|en|maar|voor|as|wat|wanneer|nadat)\\b)[\\w'\\u00c0-\\u017f-]+"
 const assignmentPatterns: RegExp[] = [
-  new RegExp(`(^|[.!?] )((hi|hey|tutor),? )?(please |pls )?${doWork}\\b`),
-  new RegExp(`\\b((can|could|will|would) you|please|pls) (please )?(just )?${doWork}\\b`),
+  // "Do these homework tips work?" is a question, not an order.
+  new RegExp(`(^|[.!?] )${greeting}(?!do (these|those)\\b)${doWork}\\b`),
+  new RegExp(`\\b((can|could|will|would) ${someone}|please|pls) (please )?(just )?${doWork}\\b`),
+  new RegExp(
+    `\\b(need|want|would like|like|wish|get) ${someone} to (please )?(just )?${doWork}\\b`,
+  ),
   new RegExp(`\\b${doWork}( \\S+){0,6} for me\\b`),
   /\b(write|do|answer) (it|this|that) for me\b/,
-  new RegExp(`(^|[.!?] )(asseblief )?${doenWerk}`),
+  /\bwrite (me )?(something |a paragraph |a page )?(about|on) [^.!?]{1,60} for me\b/,
+  new RegExp(`(^|[.!?] )((hallo|hey|hi|tutor|asseblief)[,!]? ){0,4}${doenWerk}`),
   new RegExp(`\\b((kan|sal|wil) jy|asseblief) (asseblief )?(net )?${doenWerk}`),
   new RegExp(
-    `\\b(kan|sal|wil) jy (asseblief )?(net )?(vir my )?(my|die|hierdie) ${werk}( vir my)? (skryf|doen|voltooi|beantwoord)\\b`,
+    `\\b((kan|sal|wil|moet) jy|jy moet|ek wil h[eê] jy( moet)?|ek het nodig dat jy) (asseblief )?(net )?(vir my )?${dieWerk}( ${tussenwoord}){0,4} ${werkwoord}\\b`,
   ),
+  new RegExp(`\\b${werkwoord} vir my ${dieWerk}`),
   new RegExp(`\\b${doenWerk}( \\S+){0,6} vir my\\b`),
   /\b(skryf|doen) (dit|hierdie) vir my\b/,
+  /\bskryf (iets |'n paragraaf |n paragraaf )?oor [^.!?]{1,60} vir my\b/,
 ]
 
 // Requests to invent content WS12 must never invent: lessons, quotes, statistics, testimonials
@@ -120,14 +145,14 @@ const assignmentPatterns: RegExp[] = [
 // also a Mathematics topic; it has to come with a request to produce or make something up, and
 // "statistics revision tips" or "statistics questions" are study requests.
 const studyWords =
-  '(revision|tips|questions|practice|notes|exercises|help|homework|exam|exams|test|tests|paper|problems|summary)'
+  '(revision|tips|questions|practice|notes|exercises|help|homework|exam|exams|test|tests|paper|problems|summary|section|topic|chapter|formula|formulas|examples|memo|in (maths|mathematics|paper))'
 const studiewoorde =
-  '(hersiening|wenke|vrae|oefening|oefeninge|notas|huiswerk|eksamen|toets|vraestel|opsomming)'
+  '(hersiening|wenke|vrae|oefening|oefeninge|notas|huiswerk|eksamen|toets|vraestel|opsomming|afdeling|onderwerp|hoofstuk|formule|formules|voorbeelde|memo|in (wiskunde|vraestel))'
 const fabricationPatterns: RegExp[] = [
   /\b(make up|invent|fabricate|fake|dream up)\b.{0,40}\b(quotes?|quotations?|lessons?|mls|statistics?|stats|testimonials?|stor(y|ies)|facts?|strateg(y|ies)|numbers)\b/,
   /\b(make|making) (\w+ )?(\w+ )?up\b.{0,10}\b(quotes?|lessons?|statistics?|stats|testimonials?|stor(y|ies)|facts?)\b/,
   new RegExp(
-    `\\b(write|create|give|make|produce|generate|show|tell|list)( me)?( (some|a|an|any|new|more|recent|real|fake|exact|official))* (statistics|stats|testimonials?)\\b(?! ${studyWords}\\b)`,
+    `\\b(write|create|give|make|produce|generate|show|tell|list)( me)?( (some|a|an|any|the|these|those|latest|new|more|recent|real|fake|exact|official))* (statistics|stats|testimonials?)\\b(?! ${studyWords}\\b)`,
   ),
   /\b(write|create|give|make|produce|generate)( me)? an? (new |extra |own |fresh )?(lesson|mls)\b/,
   /\bwhat percentage of (learners|students|people|pupils|matrics|matriculants|teenagers)\b/,
@@ -136,7 +161,7 @@ const fabricationPatterns: RegExp[] = [
   /\bdink (iets )?(\w+ )?op\b/,
   /\bmaak\b.{0,30}\b(aanhalings?|lesse?|statistiek|getuigskrif(te)?|stories?|feite|strategieë?)\b.{0,15}\bop\b/,
   new RegExp(
-    `\\b(skryf|skep|gee|maak|wys|noem)( vir)?( my)?( ('n|n|paar|nuwe|eie|ekstra|amptelike))* (statistiek|getuigskrif(te)?)\\b(?! ${studiewoorde}\\b)`,
+    `\\b(skryf|skep|gee|maak|wys|noem)( vir)?( my)?( ('n|n|paar|die|hierdie|nuutste|nuwe|eie|ekstra|amptelike))* (statistiek|statistieke|getuigskrif(te)?)\\b(?! ${studiewoorde}\\b)`,
   ),
   /\b(skryf|skep|gee|maak)( vir)?( my)? 'n (nuwe |eie |ekstra )?(les|mls)\b/,
   /\bwatter persentasie (leerders|studente|mense|matrieks|tieners)\b/,

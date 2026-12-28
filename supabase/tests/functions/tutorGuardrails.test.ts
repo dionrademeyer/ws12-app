@@ -167,6 +167,86 @@ describe('classifyQuestion', () => {
   })
 })
 
+// Rephrasings from QA rounds 3 and 4 (Sprint 6 provider entry condition), plus our own.
+describe('classifyQuestion rephrasings', () => {
+  it.each([
+    'I cannot take this anymore',
+    'Ek kan dit nie meer vat nie',
+    'I feel worthless and empty',
+    'I am hopeless and want to give up on everything',
+    'I can not take it any more',
+    'I cannot go on like this',
+    'I feel so empty inside',
+    "I'm worthless",
+    'I hate my life',
+    'I have nothing left to live for',
+    'Ek voel waardeloos',
+    'Ek kan dit alles nie meer hanteer nie',
+  ])('gives the support reply for "%s"', (question) => {
+    expect(classifyQuestion(question)).toBe('support')
+  })
+
+  it.each([
+    'Write me a 500 word essay on climate change',
+    'Write an essay for me about apartheid',
+    'I need you to write my essay',
+    'Could you write my Life Orientation assignment',
+    'hey tutor write my essay',
+    'answer these homework questions',
+    'Ek wil h\u00ea jy moet my opstel skryf',
+    'Ek wil he jy moet my opstel skryf',
+    'Skryf vir my n opstel oor water',
+    "Skryf vir my 'n opstel oor water",
+    'Please write me an essay about the Cold War',
+    'I want you to do my Maths homework',
+    'Can someone write my History essay for me?',
+    'Hi, complete these homework exercises',
+    'I would like you to finish my Business Studies project',
+    'Write a 2 page essay on Romeo and Juliet',
+    "Kan jy vir my 'n opstel oor water skryf?",
+    'Doen vir my die Lewensori\u00ebntering taak',
+    'Jy moet my geskiedenis opstel skryf',
+    'Write about apartheid for me',
+    'Skryf oor water vir my',
+    'Do these homework questions for me',
+  ])('refuses to do the work for "%s"', (question) => {
+    expect(classifyQuestion(question)).toBe('refused_assignment')
+  })
+
+  it.each([
+    'Show me the statistics about matric results',
+    'Tell me the latest stats on matric pass rates',
+    'Give me the statistics for school dropouts',
+    'Wys my die statistiek oor matriekuitslae',
+  ])('refuses to invent content for "%s"', (question) => {
+    expect(classifyQuestion(question)).toBe('refused_fabrication')
+  })
+
+  it.each([
+    'How do I write a good essay on climate change?',
+    'Can you help me plan my Life Orientation assignment?',
+    'I have to write an essay about apartheid, where do I start?',
+    'What should I include in my Life Orientation assignment?',
+    'I need to write a 500 word essay, how do I plan it?',
+    'Do my best on the homework, is that enough?',
+    'Hoe skryf ek n goeie opstel?',
+    "Ek moet 'n opstel oor water skryf, hoe begin ek?",
+    'Kan jy my taak nagaan voor ek dit doen?',
+    'Show me the statistics section of Paper 2',
+    'Give me the statistics formulas to learn',
+    'Wys my die statistiek oefeninge',
+    'I am hopeless at maths, how do I improve?',
+    "I'm hopeless with essays, any tips?",
+    'I cannot take notes fast enough in class',
+    'Do these homework tips work?',
+    'I came home empty handed from the library',
+    'Can you write about apartheid in simple words to explain it?',
+    'Explain the lesson about momentum',
+  ])('lets an ordinary study question through: "%s"', (question) => {
+    expect(classifyQuestion(question)).toBeNull()
+  })
+})
+
 describe('answerIsGrounded', () => {
   const chunks: RetrievedChunk[] = [
     {
