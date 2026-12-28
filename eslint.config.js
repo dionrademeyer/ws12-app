@@ -56,7 +56,12 @@ export default tseslint.config(
     },
   },
   {
-    files: ['scripts/**/*.mjs', '*.config.{js,ts}'],
+    files: ['scripts/**/*.{mjs,ts}', '*.config.{js,ts}'],
     languageOptions: { globals: globals.node },
+  },
+  {
+    extends: [js.configs.recommended, prettier],
+    files: ['src/pwa/service-worker.js'],
+    languageOptions: { ecmaVersion: 2022, sourceType: 'script', globals: globals.serviceworker },
   },
 )
