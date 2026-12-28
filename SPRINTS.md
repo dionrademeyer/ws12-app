@@ -46,6 +46,9 @@ Updated by `ws12-product-lead` after every run. A sprint is DONE only when `ws12
 - [ ] Progress: learners can add marks but not edit or delete one. Add a small "My marks" list with delete?
 - [ ] Parent weekly update: approve sending (email first, WhatsApp later), the Sunday timing, and a parent opt-out setting. The summary data and text are ready; nothing is sent.
 - [ ] Analytics retention: 24 months proposed (Product Bible Chapter 15, question 16). Nothing is deleted until Didi decides.
+- [ ] Offline reading (Product Bible 2.6): the PWA built on 2026-12-28 keeps only the app's own files on the device, never learner data. Showing today's plan or this week's lesson offline, and queuing task ticks, would mean storing that learner's data on the phone. Approve a device-only store for this (cleared on logout), or keep the app shell only?
+- [ ] App install name and icon: the installed app is called "WS12" in both languages, with "WS12 Winning Strategies for Grade 12" as the full English name in the manifest (one manifest cannot switch language). The icon is the current navy and gold WS12 favicon. Keep, or send a designed icon?
+- [ ] Hosting for staging (Sprint 7): the host must serve `/sw.js` and `/index.html` with `Cache-Control: no-cache`, and send every unknown app path to `index.html`, so updates reach learners straight away
 - Full list of open questions: `docs/product-bible.md` Chapter 15
 
 ---
@@ -144,9 +147,9 @@ Built on 2026-12-21 (commits d82d142 to 364074d, QA round 1 fixes in eb6550f and
 
 Entry condition before any AI provider is switched on: the assignment and statistics refusal bypasses that `ws12-qa` listed in round 3 (rephrasings the keyword rules do not catch) must be closed and re-tested by QA. Today they cannot do harm, because without a provider no model text reaches a learner. When box 5 passes, the sprint status is: boxes 1, 2, 3 and 5 signed off, sprint waiting on Didi for box 4; box 6 (QA sign-off) cannot be ticked while box 4 is blocked. Contract in `docs/api-contract.md` ("AI Tutor (Sprint 6)").
 
-## Sprint 7 - Launch readiness (status: TODO)
+## Sprint 7 - Launch readiness (status: IN PROGRESS)
 
-- [ ] PWA install and offline shell
+- [ ] PWA install and offline shell (built on 2026-12-28 in 3272bb5, pulled forward; awaiting independent `ws12-qa` review)
 - [ ] Performance budget met on a slow 3G profile
 - [ ] Security review, privacy policy and terms pages
 - [ ] Accessibility audit
@@ -159,6 +162,16 @@ Entry condition before any AI provider is switched on: the assignment and statis
 ## Run log
 
 Newest first. One entry per run: date, sprint, what was done, what QA found, what is blocked.
+
+### 2026-12-28 - Sprint 6 (IN REVIEW), Sprint 7 (IN PROGRESS, box 1 pulled forward), DRAFT awaiting independent QA
+
+- Nothing new from Didi since 2026-12-21, so Sprint 6 box 4 (first approved lessons) stays BLOCKED and box 6 cannot be ticked. The Supabase project could not be reached this run, so the Sprint 6 migrations are treated as still not applied; no remote service was touched.
+- The product lead had no agent tool in this runtime, so it built both items itself as `ws12-ai` and `ws12-frontend` would. No box is ticked and nothing here is a QA sign-off: the coordinator runs `ws12-qa` independently afterwards.
+- Sprint 6 provider entry condition (d9d0e16): every assignment and statistics rephrasing from QA round 3 is now refused, and every round 4 distress gap now gets the support reply. Assignment requests allow up to three describing words before the work (not prepositions), a or an, these or those, a greeting before the request, "I need you to" or "can someone", Afrikaans "ek wil hê jy moet" (also typed without the circumflex), "jy moet" and "skryf vir my n opstel". "Show me the statistics" is refused while statistics sections, formulas and exercises pass. Distress adds "cannot take this anymore", "kan dit nie meer vat nie", feeling worthless, empty or hopeless (but not "hopeless at maths"), "give up on everything", "nothing to live for" and "hate my life". Every QA phrase is a test, plus own rephrasings and new negative cases; all earlier tests, including the round 2 negatives, still pass.
+- Sprint 7 box 1, PWA (3272bb5): manifest and icons, a hand-written service worker written by a small Vite plugin (no new dependency), a bilingual offline page built from the i18n strings, and an update prompt ("A new version of WS12 is ready", Update now or Later) that never reloads by itself. The worker keeps only the build's own files (the shell always, the screens unless Data Saver is on), never Supabase, auth, edge function or storage responses, other sites, requests with a token or API key, query strings or non-GET requests. Pages load network first (4 second limit), then the saved shell, then the offline page. Registered in production builds only. Checked in the built app at 360px with Playwright: manifest and icons load, the worker controls the page with 49 app files and nothing else cached, the demo Dashboard and Planner open offline, the offline page shows in English and Afrikaans, the update prompt appears and Update now switches to the new version and removes the old cache, no console errors, no horizontal overflow.
+- Checks: 1162 tests pass (69 files, up from 1059); format, copy check, lint, type check and build pass.
+- For the reviewer: the guardrails are still keyword rules and lean towards caution, so some harmless false positives remain ("Do the homework questions count?", "Write an essay plan with me" and "Finish the homework first or study?" are refused; "I feel empty after the exam" gets the support reply). The update prompt sits near the top of the screen and can cover the header until it is dismissed. The manifest is English only. The new Afrikaans strings need the first-language review.
+- Blocked: Sprint 6 box 4 (manuscript and approved lessons); Sprint 2 live sign-in, library and payments; Sprint 3 weekly unlock. Didi to apply the Sprint 6 migrations to "ws12-app".
 
 ### 2026-12-21 - Sprint 6 (IN REVIEW), Sprint 2 (BLOCKED), Sprint 3 (IN PROGRESS)
 
